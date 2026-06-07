@@ -1,0 +1,243 @@
+{% extends "layout.html" %}
+
+{% block title %}Search Records - Manufacturing Dashboard{% endblock %}
+
+{% block content %}
+<!-- Construct query string to preserve multiple fitting_types in sorting and pagination -->
+{% set query_list = [] %}
+{% if fitting_types %}
+    {% for ft in fitting_types %}
+        {% set _ = query_list.append("fitting_types=" ~ ft) %}
+    {% endfor %}
+{% endif %}
+{% set _ = query_list.append("pps_no=" ~ pps_no) %}
+{% set _ = query_list.append("part_code=" ~ part_code) %}
+{% set query_str = query_list|join("&") %}
+
+<!-- First run import details alert -->
+{% if first_run_stats %}
+<div class="alert alert-success alert-dismissible fade show" role="alert">
+    <h5 class="alert-heading fw-bold"><i class="bi bi-cloud-arrow-up-fill me-1"></i> System Seeding Complete!</h5>
+    <p class="mb-0">
+        On first launch, the default Excel workbook was successfully read and imported into the PostgreSQL database:
+    </p>
+    <ul class="mb-2 mt-1">
+        <li>Total Records Imported: <strong>{{ first_run_stats.imported }}</strong></li>
+        <li>Records Skipped (Empty/Malformed Rows): <strong>{{ first_run_stats.skipped }}</strong></li>
+        <li>Validation Errors (Malformed Rows): <strong>{{ first_run_stats.validation_failures }}</strong></li>
+    </ul>
+    <p class="mb-0 small text-muted">
+        The database is now the primary source of truth. You can upload new Excel sheets or modify records in the Admin Panel.
+    </p>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+<!-- Filters Card -->
+<div class="card mb-4">
+    <div class="card-header py-3">
+        <h5 class="mb-0 fw-bold"><i class="bi bi-filter-square-fill me-2 text-primary"></i>Search Filters</h5>
+    </div>
+    <div class="card-body bg-light">
+        <form method="GET" action="/" class="row g-3">
+            <!-- Multi-select Dropdown for Type of Fitting -->
+            <div class="col-md-3">
+                <label for="fittingDropdown" class="form-label">Type of Fitting</label>
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center form-select" type="button" id="fittingDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                        -- All Types --
+                    </button>
+                    <ul class="dropdown-menu w-100 px-3 py-2" aria-labelledby="fittingDropdown" style="max-height: 250px; overflow-y: auto;">
+                        {% for type in unique_types %}
+                        <li class="py-1">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="fitting_types" value="{{ type }}" id="fitting_{{ loop.index }}" {% if type in fitting_types %}checked{% endif %}>
+                                <label class="form-check-label w-100" for="fitting_{{ loop.index }}" style="cursor: pointer;">
+                                    {{ type }}
+                                </label>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label for="pps_no" class="form-label">PPS Number</label>
+                <input type="text" class="form-control" id="pps_no" name="pps_no" value="{{ pps_no }}" placeholder="e.g. 13974">
+            </div>
+            <div class="col-md-3">
+                <label for="part_code" class="form-label">Part Code</label>
+                <input type="text" class="form-control" id="part_code" name="part_code" value="{{ part_code }}" placeholder="e.g. BS9BL0254EM4">
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-primary w-100 fw-bold">
+                    <i class="bi bi-search"></i> Search
+                </button>
+                <a href="/" class="btn btn-secondary w-100 fw-bold">
+                    <i class="bi bi-x-circle"></i> Clear
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Results Header -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h5 class="mb-0 fw-bold text-secondary">
+            <i class="bi bi-list-task me-1"></i> Records Found: <span class="badge bg-primary fs-6">{{ total_records }}</span>
+        </h5>
+    </div>
+    {% if total_records > 0 %}
+    <a href="/export?{{ query_str }}" class="btn btn-success fw-bold">
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export Filtered to Excel
+    </a>
+    {% endif %}
+</div>
+
+<!-- Results Table -->
+<div class="table-responsive">
+    <table class="table table-hover table-striped mb-0">
+        <thead>
+            <tr>
+                <th>
+                    <a href="/?{{ query_str }}&sort_by=date&order={% if sort_by == 'date' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                        Date 
+                        {% if sort_by == 'date' %}
+                            <i class="bi bi-sort-{{ 'alpha-down' if order == 'asc' else 'alpha-up' }}"></i>
+                        {% else %}
+                            <i class="bi bi-chevron-expand opacity-50"></i>
+                        {% endif %}
+                    </a>
+                </th>
+                <th>
+                    <a href="/?{{ query_str }}&sort_by=shift&order={% if sort_by == 'shift' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                        Shift
+                        {% if sort_by == 'shift' %}
+                            <i class="bi bi-sort-{{ 'numeric-down' if order == 'asc' else 'numeric-up' }}"></i>
+                        {% else %}
+                            <i class="bi bi-chevron-expand opacity-50"></i>
+                        {% endif %}
+                    </a>
+                </th>
+                <th>
+                    <a href="/?{{ query_str }}&sort_by=fitting_type&order={% if sort_by == 'fitting_type' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                        Fitting Type
+                        {% if sort_by == 'fitting_type' %}
+                            <i class="bi bi-sort-{{ 'alpha-down' if order == 'asc' else 'alpha-up' }}"></i>
+                        {% else %}
+                            <i class="bi bi-chevron-expand opacity-50"></i>
+                        {% endif %}
+                    </a>
+                </th>
+                <th>
+                    <a href="/?{{ query_str }}&sort_by=pps_no&order={% if sort_by == 'pps_no' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                        PPS No
+                        {% if sort_by == 'pps_no' %}
+                            <i class="bi bi-sort-{{ 'numeric-down' if order == 'asc' else 'numeric-up' }}"></i>
+                        {% else %}
+                            <i class="bi bi-chevron-expand opacity-50"></i>
+                        {% endif %}
+                    </a>
+                </th>
+                <th>
+                    <a href="/?{{ query_str }}&sort_by=part_code&order={% if sort_by == 'part_code' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                        Part Code
+                        {% if sort_by == 'part_code' %}
+                            <i class="bi bi-sort-{{ 'alpha-down' if order == 'asc' else 'alpha-up' }}"></i>
+                        {% else %}
+                            <i class="bi bi-chevron-expand opacity-50"></i>
+                        {% endif %}
+                    </a>
+                </th>
+                <th class="text-end">Produce Qty</th>
+                <th class="text-end">Ok Qty</th>
+                <th class="text-end">Total Amount</th>
+                <th class="text-center">Action</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for record in records %}
+            <tr>
+                <td>{{ record.date.strftime('%Y-%m-%d') if record.date else '' }}</td>
+                <td><span class="badge bg-secondary">Shift {{ record.shift }}</span></td>
+                <td class="fw-bold">{{ record.fitting_type }}</td>
+                <td><code>{{ record.pps_no }}</code></td>
+                <td><code>{{ record.part_code }}</code></td>
+                <td class="text-end font-monospace">{{ record.produce_qty }}</td>
+                <td class="text-end font-monospace text-success">{{ record.ok_qty }}</td>
+                <td class="text-end font-monospace fw-bold">₹{{ "{:,.2f}".format(record.total_amount) }}</td>
+                <td class="text-center">
+                    <a href="/records/{{ record.id }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-eye-fill"></i> View Details
+                    </a>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="9" class="text-center py-4 text-muted">
+                    <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                    No records found matching search filters.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Table navigation">
+    <div class="text-muted small">
+        Showing page <strong>{{ page }}</strong> of <strong>{{ total_pages }}</strong>
+    </div>
+    <ul class="pagination mb-0">
+        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+            <a class="page-link" href="/?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ page - 1 }}">
+                <i class="bi bi-chevron-left"></i> Previous
+            </a>
+        </li>
+        
+        {% set start_page = max(1, page - 2) %}
+        {% set end_page = min(total_pages, page + 2) %}
+        
+        {% for p in range(start_page, end_page + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="/?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ p }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+        
+        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+            <a class="page-link" href="/?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ page + 1 }}">
+                Next <i class="bi bi-chevron-right"></i>
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function updateDropdownText() {
+        const checkboxes = document.querySelectorAll('input[name="fitting_types"]:checked');
+        const button = document.getElementById('fittingDropdown');
+        if (!button) return;
+        if (checkboxes.length === 0) {
+            button.textContent = '-- All Types --';
+        } else if (checkboxes.length === 1) {
+            button.textContent = checkboxes[0].value;
+        } else {
+            button.textContent = `${checkboxes.length} types selected`;
+        }
+    }
+    
+    // Attach listener to each checkbox
+    document.querySelectorAll('input[name="fitting_types"]').forEach(cb => {
+        cb.addEventListener('change', updateDropdownText);
+    });
+    
+    // Initial load trigger
+    updateDropdownText();
+</script>
+{% endblock %}

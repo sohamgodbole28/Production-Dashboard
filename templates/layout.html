@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Manufacturing Records System{% endblock %}</title>
+    <!-- Bootstrap CSS (CDN) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('theme') === 'dark') {
+                    document.body.classList.add('dark-mode');
+                }
+            } catch (e) {
+                console.error("Theme initialization failed:", e);
+            }
+        })();
+    </script>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid px-4">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <i class="bi bi-gear-fill me-2 text-secondary"></i>
+                <span>Avdooth Enterprises</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle {% if request.url.path == '/' or request.url.path == '/dpr' %}active{% endif %}" href="#" id="searchDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-search me-1"></i> Search Records
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="searchDropdown">
+                            <li><a class="dropdown-item {% if request.url.path == '/' %}active{% endif %}" href="/">Standard Records</a></li>
+                            <li><a class="dropdown-item {% if request.url.path == '/dpr' %}active{% endif %}" href="/dpr">DPR Records (Book1)</a></li>
+                        </ul>
+                    </li>
+                    {% if request.session.get('username') %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle {% if request.url.path == '/admin' or request.url.path == '/admin/dpr' %}active{% endif %}" href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-database-fill-gear me-1"></i> Admin Panel
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="adminDropdown">
+                            <li><a class="dropdown-item {% if request.url.path == '/admin' %}active{% endif %}" href="/admin">Standard Records</a></li>
+                            <li><a class="dropdown-item {% if request.url.path == '/admin/dpr' %}active{% endif %}" href="/admin/dpr">DPR Records (Book1)</a></li>
+                        </ul>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.url.path == '/admin/import' %}active{% endif %}"
+                            href="/admin/import">
+                            <i class="bi bi-file-earmark-excel-fill me-1"></i> Import Excel
+                        </a>
+                    </li>
+                    {% endif %}
+                </ul>
+                <!-- Dark Mode Toggle Switch -->
+                <div class="form-check form-switch text-light me-4 mb-0 d-flex align-items-center">
+                    <input class="form-check-input me-2" type="checkbox" id="darkModeToggle" style="cursor: pointer;">
+                    <label class="form-check-label small user-select-none text-light" for="darkModeToggle"
+                        style="cursor: pointer;">
+                        <i class="bi bi-moon-stars-fill text-warning me-1"></i> Dark Mode
+                    </label>
+                </div>
+
+                <div class="d-flex align-items-center">
+                    {% if request.session.get('username') %}
+                    <span class="text-light me-3">
+                        <i class="bi bi-person-fill me-1 text-secondary"></i> {{ request.session.get('username') }}
+                    </span>
+                    <a class="btn btn-outline-danger btn-sm" href="/logout">
+                        <i class="bi bi-box-arrow-right"></i> Logout
+                    </a>
+                    {% else %}
+                    <a class="btn btn-outline-light btn-sm" href="/login">
+                        <i class="bi bi-box-arrow-in-right"></i> Admin Login
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Container -->
+    <div class="container-fluid py-4 px-4">
+        <!-- First launch password change warning -->
+        {% if request.state.must_change_password and request.session.get('username') %}
+        <div class="password-warning-banner d-flex align-items-center justify-content-between">
+            <div>
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                <strong>Security Alert:</strong> You are logged in with the default admin password. Please change it
+                immediately in the Admin Panel to secure the system.
+            </div>
+            <a href="/admin#change-password-section" class="btn btn-warning btn-sm fw-bold">Change Now</a>
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- Bootstrap JS (CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Dark Mode Controller -->
+    <script>
+        (function () {
+            const darkModeToggle = document.getElementById('darkModeToggle');
+            try {
+                if (localStorage.getItem('theme') === 'dark' && darkModeToggle) {
+                    darkModeToggle.checked = true;
+                }
+            } catch (e) {
+                console.error("Theme checkbox initialization failed:", e);
+            }
+            if (darkModeToggle) {
+                darkModeToggle.addEventListener('change', () => {
+                    try {
+                        if (darkModeToggle.checked) {
+                            document.body.classList.add('dark-mode');
+                            localStorage.setItem('theme', 'dark');
+                        } else {
+                            document.body.classList.remove('dark-mode');
+                            localStorage.setItem('theme', 'light');
+                        }
+                    } catch (e) {
+                        console.error("Failed to save theme setting:", e);
+                    }
+                });
+            }
+        })();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

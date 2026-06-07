@@ -1,0 +1,104 @@
+{% extends "layout.html" %}
+
+{% block title %}DPR Record Details - Manufacturing Dashboard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10 col-md-11">
+        <div class="card mb-4 shadow-sm border-0">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-file-earmark-text-fill me-2 text-info"></i>DPR Record Details</h5>
+                <div>
+                    <a href="javascript:history.back()" class="btn btn-outline-light btn-sm fw-bold me-2">
+                        <i class="bi bi-arrow-left"></i> Back
+                    </a>
+                    {% if username %}
+                    <a href="/admin/dpr/edit/{{ record.id }}" class="btn btn-warning btn-sm fw-bold">
+                        <i class="bi bi-pencil-square"></i> Edit
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card-body p-4">
+                <!-- Header Info -->
+                <div class="row mb-4 bg-light p-3 rounded">
+                    <div class="col-md-3">
+                        <div class="text-muted small fw-bold text-uppercase">Date</div>
+                        <div class="fs-5">{{ record.date.strftime('%Y-%m-%d') if record.date else '-' }}</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted small fw-bold text-uppercase">Shift</div>
+                        <div class="fs-5"><span class="badge bg-secondary">Shift {{ record.shift }}</span></div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted small fw-bold text-uppercase">Type of Fitting</div>
+                        <div class="fs-5 fw-bold text-primary">{{ record.fitting_type }}</div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="text-muted small fw-bold text-uppercase">Part Code</div>
+                        <div class="fs-5"><code>{{ record.part_code }}</code></div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <!-- Column 1 -->
+                    <div class="col-md-6">
+                        <h6 class="border-bottom pb-2 text-secondary"><i class="bi bi-rulers me-2"></i>Physical Specs</h6>
+                        <table class="table table-sm table-borderless mb-4">
+                            <tbody>
+                                <tr><th class="w-50 text-muted">OD-01 (mm)</th><td class="fw-bold">{{ record.od_01 or '-' }}</td></tr>
+                                <tr><th class="text-muted">OD-02 (mm)</th><td class="fw-bold">{{ record.od_02 or '-' }}</td></tr>
+                                <tr><th class="text-muted">NOMS</th><td class="fw-bold">{{ record.noms or '-' }}</td></tr>
+                                <tr><th class="text-muted">Grit Size</th><td class="fw-bold">{{ record.grit or '-' }}</td></tr>
+                            </tbody>
+                        </table>
+
+                        <h6 class="border-bottom pb-2 text-secondary"><i class="bi bi-person-badge me-2"></i>Operator & Process</h6>
+                        <table class="table table-sm table-borderless mb-4">
+                            <tbody>
+                                <tr><th class="w-50 text-muted">Operator Name</th><td class="fw-bold">{{ record.operator_name or '-' }}</td></tr>
+                                <tr><th class="text-muted">Process Name</th><td class="fw-bold">{{ record.process_name or '-' }}</td></tr>
+                                <tr><th class="text-muted">Resource Code</th><td class="fw-bold">{{ record.resource_code or '-' }}</td></tr>
+                                <tr><th class="text-muted">Efficiency</th><td class="fw-bold text-success">{{ "{:,.2f}".format(record.efficiency or 0) }}%</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Column 2 -->
+                    <div class="col-md-6">
+                        <h6 class="border-bottom pb-2 text-secondary"><i class="bi bi-box-seam me-2"></i>Production Quantities</h6>
+                        <table class="table table-sm table-borderless mb-4">
+                            <tbody>
+                                <tr><th class="w-50 text-muted">Produce Quantity</th><td class="fw-bold fs-6">{{ record.produce_qty }}</td></tr>
+                                <tr><th class="text-muted">Ok Quantity</th><td class="fw-bold fs-6 text-success">{{ record.ok_qty }}</td></tr>
+                                <tr><th class="text-muted">Reject Quantity</th><td class="fw-bold fs-6 text-danger">{{ record.rej_qty }}</td></tr>
+                            </tbody>
+                        </table>
+
+                        <h6 class="border-bottom pb-2 text-secondary"><i class="bi bi-cash-coin me-2"></i>Rates & Deductions</h6>
+                        <table class="table table-sm table-borderless mb-4">
+                            <tbody>
+                                <tr><th class="w-50 text-muted">New PC Rate</th><td class="fw-bold">{{ "{:,.2f}".format(record.new_pc_rate or 0) }}</td></tr>
+                                <tr><th class="text-muted">Total New PC Rate</th><td class="fw-bold text-success">{{ "{:,.2f}".format(record.total_new_pc_rate or 0) }}</td></tr>
+                                <tr><th class="text-muted">Safety PPE Cost/Pc</th><td class="fw-bold">{{ "{:,.2f}".format(record.safety_ppe_cost_pc or 0) }}</td></tr>
+                                <tr><th class="text-muted">Total PPE Deduction</th><td class="fw-bold text-danger">{{ "{:,.2f}".format(record.total_safety_ppe_cost_deduction or 0) }}</td></tr>
+                                <tr><th class="text-muted">Power Cut</th><td class="fw-bold text-danger">{{ "{:,.2f}".format(record.power_cut or 0) }}</td></tr>
+                                <tr><th class="text-muted">Other Work</th><td class="fw-bold">{{ "{:,.2f}".format(record.other_work or 0) }}</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {% if record.remarks %}
+                <h6 class="border-bottom pb-2 text-secondary mt-2"><i class="bi bi-chat-left-text me-2"></i>Remarks</h6>
+                <div class="bg-light p-3 rounded fst-italic">
+                    {{ record.remarks }}
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

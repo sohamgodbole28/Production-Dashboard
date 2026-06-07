@@ -1,0 +1,165 @@
+{% extends "layout.html" %}
+
+{% block title %}Record Details #{{ record.id }} - Manufacturing Dashboard{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-9 col-lg-8">
+        <!-- Card -->
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-info-circle-fill me-2 text-secondary"></i>Record Details #{{ record.id }}</h5>
+                <a href="/" class="btn btn-outline-light btn-sm fw-bold">
+                    <i class="bi bi-arrow-left"></i> Back to Search
+                </a>
+            </div>
+            <div class="card-body p-4">
+                
+                <!-- Section 1: Basic Identifiers -->
+                <h5 class="details-section-header"><i class="bi bi-tags-fill me-2"></i>Basic Identifiers</h5>
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Date</div>
+                        <div class="detail-value">{{ record.date.strftime('%Y-%m-%d') if record.date else 'N/A' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Shift</div>
+                        <div class="detail-value"><span class="badge bg-secondary fs-6">Shift {{ record.shift }}</span></div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Fitting Type</div>
+                        <div class="detail-value fw-bold">{{ record.fitting_type }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">PPS Number</div>
+                        <div class="detail-value"><code>{{ record.pps_no }}</code></div>
+                    </div>
+                    <div class="col-md-8 mb-3">
+                        <div class="detail-label">Part Code</div>
+                        <div class="detail-value"><code>{{ record.part_code }}</code></div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Physical Specifications -->
+                <h5 class="details-section-header"><i class="bi bi-rulers me-2"></i>Physical Specifications</h5>
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">OD-01</div>
+                        <div class="detail-value">{{ record.od_01 if record.od_01 is not none else 'N/A' }} mm</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">OD-02</div>
+                        <div class="detail-value">{{ record.od_02 if record.od_02 is not none else 'N/A' }} mm</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">NOMS</div>
+                        <div class="detail-value">{{ record.noms or 'N/A' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Grit Size</div>
+                        <div class="detail-value">{{ record.grit or 'N/A' }}</div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Quantities & Production -->
+                <h5 class="details-section-header"><i class="bi bi-box-seam-fill me-2"></i>Production Quantities</h5>
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Produce Qty</div>
+                        <div class="detail-value font-monospace">{{ record.produce_qty }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label text-success">Ok Qty</div>
+                        <div class="detail-value font-monospace text-success">{{ record.ok_qty }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label text-danger">Rejection Qty</div>
+                        <div class="detail-value font-monospace text-danger">{{ record.rej_qty }}</div>
+                    </div>
+                </div>
+
+                <!-- Section 4: Operational & Calculations -->
+                <h5 class="details-section-header"><i class="bi bi-calculator-fill me-2"></i>Calculations & Finance</h5>
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Rate</div>
+                        <div class="detail-value font-monospace">₹{{ "{:,.2f}".format(record.rate) }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Amount (Qty &times; Rate)</div>
+                        <div class="detail-value font-monospace">₹{{ "{:,.2f}".format(record.amount) }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">No. of Loads</div>
+                        <div class="detail-value font-monospace">{{ record.no_of_loads }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Load Amount (Loads &times; ₹62.50)</div>
+                        <div class="detail-value font-monospace">₹{{ "{:,.2f}".format(record.load_amount) }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Extra Rate</div>
+                        <div class="detail-value font-monospace">
+                            {% if record.extra_rate is not none %}
+                                ₹{{ "{:,.2f}".format(record.extra_rate) }}
+                            {% else %}
+                                N/A
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label text-primary">Total Amount</div>
+                        <div class="detail-value font-monospace text-primary fw-bold">₹{{ "{:,.2f}".format(record.total_amount) }}</div>
+                    </div>
+                </div>
+
+                <!-- Section 5: Staff & Machine Details -->
+                <h5 class="details-section-header"><i class="bi bi-person-workspace me-2"></i>Personnel & Logistics</h5>
+                <div class="row mb-4">
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Machine/Method</div>
+                        <div class="detail-value">{{ record.machine_method or 'N/A' }}</div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="detail-label">Operator Name</div>
+                        <div class="detail-value">{{ record.operator_name or 'N/A' }}</div>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <div class="detail-label">Remarks & Reasons for Rejection</div>
+                        <div class="detail-value bg-light p-3 rounded border text-secondary font-monospace" style="min-height: 60px;">
+                            {{ record.remarks or 'No remarks provided.' }}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 6: System Audit Information -->
+                <h5 class="details-section-header"><i class="bi bi-clock-history me-2"></i>Audit Information</h5>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <div class="detail-label">Record Created At</div>
+                        <div class="detail-value small text-muted">{{ record.created_at.strftime('%Y-%m-%d %H:%M:%S') if record.created_at else 'N/A' }}</div>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <div class="detail-label">Last Updated At</div>
+                        <div class="detail-value small text-muted">{{ record.updated_at.strftime('%Y-%m-%d %H:%M:%S') if record.updated_at else 'N/A' }}</div>
+                    </div>
+                </div>
+
+            </div>
+            
+            {% if request.session.get('username') %}
+            <div class="card-footer bg-light p-3 d-flex justify-content-end gap-2">
+                <a href="/admin/edit/{{ record.id }}" class="btn btn-outline-warning fw-bold">
+                    <i class="bi bi-pencil-square"></i> Edit Record
+                </a>
+                <form action="/admin/delete/{{ record.id }}" method="POST" onsubmit="return confirm('Are you sure you want to permanently delete this record? This action cannot be undone.');">
+                    <button type="submit" class="btn btn-outline-danger fw-bold">
+                        <i class="bi bi-trash-fill"></i> Delete Record
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

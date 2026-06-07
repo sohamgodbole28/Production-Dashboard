@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+
+{% block title %}Import Excel Records - Admin Panel{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-file-earmark-excel-fill me-2 text-success"></i>Import Manufacturing Records from Excel</h5>
+                <a href="/admin" class="btn btn-outline-light btn-sm fw-bold">
+                    <i class="bi bi-arrow-left"></i> Back to Admin Panel
+                </a>
+            </div>
+            <div class="card-body p-4">
+                
+                {% if error %}
+                <div class="alert alert-danger d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                    <div>{{ error }}</div>
+                </div>
+                {% endif %}
+
+                {% if stats %}
+                <div class="alert alert-success border-success" role="alert">
+                    <h5 class="alert-heading fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Excel Import Completed Successfully!</h5>
+                    <p class="mb-2">The uploaded spreadsheet has been processed. Here is the summary of the import operation:</p>
+                    <ul class="mb-3">
+                        <li>Total Records Successfully Imported: <strong class="text-success">{{ stats.imported }}</strong></li>
+                        <li>Records Skipped (Empty/Malformed Rows): <strong>{{ stats.skipped }}</strong></li>
+                        <li>Validation Failures (Missing required columns/corrupt date): <strong class="text-danger">{{ stats.validation_failures }}</strong></li>
+                    </ul>
+                    <hr class="my-2">
+                    <p class="mb-0 small text-muted">
+                        All imported records are now saved directly in the main PostgreSQL database and are fully searchable.
+                    </p>
+                </div>
+                {% endif %}
+
+                <form action="/admin/import" method="POST" enctype="multipart/form-data">
+                    <div class="bg-light p-4 rounded border mb-4 text-center">
+                        <i class="bi bi-cloud-arrow-up fs-1 text-secondary d-block mb-3"></i>
+                        <div class="mb-3">
+                            <label for="file_type" class="form-label fw-bold">Select Data Type</label>
+                            <select class="form-select" id="file_type" name="file_type">
+                                <option value="standard">Standard Production Data (e.g., May 2026, Sept 2025)</option>
+                                <option value="dpr">DPR Data (e.g., Book1)</option>
+                            </select>
+                        </div>
+                        <label for="file" class="form-label fw-bold">Select Excel Spreadsheet (.xlsx, .xls)</label>
+                        <input class="form-control" type="file" id="file" name="file" accept=".xlsx, .xls" required>
+                        <div class="form-text mt-2">
+                            Please ensure your spreadsheet matches the selected data type's column structure.
+                        </div>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success w-100 py-2 fw-bold">
+                        <i class="bi bi-file-earmark-arrow-up-fill me-1"></i> Upload and Process File
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header bg-light">
+                <span class="fw-bold text-secondary"><i class="bi bi-info-circle me-1"></i>Important Formatting Guidelines</span>
+            </div>
+            <div class="card-body">
+                <p class="small mb-2">To prevent import errors, make sure your uploaded spreadsheet follows these requirements:</p>
+                <ul class="small mb-0 text-muted">
+                    <li>The first sheet (or sheet named <code>Sheet2</code>) will be processed.</li>
+                    <li><strong>Row 1</strong> is skipped (assumed to contain totals or metadata).</li>
+                    <li><strong>Row 2</strong> must contain the column headers (e.g. <code>Date</code>, <code>Shift</code>, <code>TYPES OF FITTING</code>, <code>PPS NO</code>, <code>PART CODE</code>, etc.).</li>
+                    <li><strong>Row 3 onwards</strong> should contain the actual manufacturing records.</li>
+                    <li>Required fields for every row: <code>Date</code>, <code>TYPES OF FITTING</code>, <code>PPS NO</code>, <code>PART CODE</code>. Rows missing any of these will trigger validation failures.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

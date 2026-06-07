@@ -1,0 +1,274 @@
+{% extends "layout.html" %}
+
+{% block title %}DPR Admin Panel - Manufacturing Dashboard{% endblock %}
+
+{% block content %}
+{% set query_list = [] %}
+{% if fitting_types %}
+    {% for ft in fitting_types %}
+        {% set _ = query_list.append("fitting_types=" ~ ft) %}
+    {% endfor %}
+{% endif %}
+{% set _ = query_list.append("part_code=" ~ part_code) %}
+{% set _ = query_list.append("operator_name=" ~ operator_name) %}
+{% set query_str = query_list|join("&") %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
+    <h3 class="mb-0 fw-bold"><i class="bi bi-database-fill-gear text-secondary me-2"></i>DPR Data Management</h3>
+    <div class="d-flex gap-2">
+        <a href="/admin/dpr/add" class="btn btn-primary fw-bold shadow-sm">
+            <i class="bi bi-plus-circle-fill me-1"></i> Add DPR Record
+        </a>
+        <button type="button" class="btn btn-outline-danger fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#deleteAllModal">
+            <i class="bi bi-trash3-fill me-1"></i> Clear All DPR
+        </button>
+    </div>
+</div>
+
+<div class="card mb-4 shadow-sm border-0">
+    <div class="card-body bg-light rounded">
+        <form method="GET" action="/admin/dpr" class="row g-3">
+            <div class="col-md-3">
+                <label for="fittingDropdown" class="form-label fw-bold">Type of Fitting</label>
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center form-select bg-white" type="button" id="fittingDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                        -- All Types --
+                    </button>
+                    <ul class="dropdown-menu w-100 px-3 py-2" aria-labelledby="fittingDropdown" style="max-height: 250px; overflow-y: auto;">
+                        {% for type in unique_types %}
+                        <li class="py-1">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="fitting_types" value="{{ type }}" id="fitting_{{ loop.index }}" {% if type in fitting_types %}checked{% endif %}>
+                                <label class="form-check-label w-100" for="fitting_{{ loop.index }}" style="cursor: pointer;">
+                                    {{ type }}
+                                </label>
+                            </div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <label for="part_code" class="form-label fw-bold">Part Code</label>
+                <input type="text" class="form-control" id="part_code" name="part_code" value="{{ part_code }}" placeholder="e.g. BS9BL0254EM4">
+            </div>
+            <div class="col-md-3">
+                <label for="operator_name" class="form-label fw-bold">Operator Name</label>
+                <input type="text" class="form-control" id="operator_name" name="operator_name" value="{{ operator_name }}" placeholder="e.g. John Doe">
+            </div>
+            <div class="col-md-3 d-flex align-items-end gap-2">
+                <button type="submit" class="btn btn-dark w-100 fw-bold">
+                    <i class="bi bi-funnel-fill me-1"></i> Filter
+                </button>
+                <a href="/admin/dpr" class="btn btn-outline-secondary w-100 fw-bold">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold text-secondary">
+            <i class="bi bi-table me-1"></i> Records (<span class="text-primary">{{ total_records }}</span>)
+        </h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>
+                        <a href="/admin/dpr?{{ query_str }}&sort_by=date&order={% if sort_by == 'date' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                            Date 
+                            {% if sort_by == 'date' %}
+                                <i class="bi bi-sort-{{ 'numeric-down' if order == 'asc' else 'numeric-up' }} text-primary"></i>
+                            {% else %}
+                                <i class="bi bi-chevron-expand opacity-50"></i>
+                            {% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        <a href="/admin/dpr?{{ query_str }}&sort_by=fitting_type&order={% if sort_by == 'fitting_type' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                            Type 
+                            {% if sort_by == 'fitting_type' %}
+                                <i class="bi bi-sort-{{ 'alpha-down' if order == 'asc' else 'alpha-up' }} text-primary"></i>
+                            {% else %}
+                                <i class="bi bi-chevron-expand opacity-50"></i>
+                            {% endif %}
+                        </a>
+                    </th>
+                    <th class="text-end">
+                        <a href="/admin/dpr?{{ query_str }}&sort_by=produce_qty&order={% if sort_by == 'produce_qty' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                            Quantity 
+                            {% if sort_by == 'produce_qty' %}
+                                <i class="bi bi-sort-{{ 'numeric-down' if order == 'asc' else 'numeric-up' }} text-primary"></i>
+                            {% else %}
+                                <i class="bi bi-chevron-expand opacity-50"></i>
+                            {% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        <a href="/admin/dpr?{{ query_str }}&sort_by=process_name&order={% if sort_by == 'process_name' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                            Process Name 
+                            {% if sort_by == 'process_name' %}
+                                <i class="bi bi-sort-{{ 'alpha-down' if order == 'asc' else 'alpha-up' }} text-primary"></i>
+                            {% else %}
+                                <i class="bi bi-chevron-expand opacity-50"></i>
+                            {% endif %}
+                        </a>
+                    </th>
+                    <th>
+                        <a href="/admin/dpr?{{ query_str }}&sort_by=operator_name&order={% if sort_by == 'operator_name' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                            Operator Name 
+                            {% if sort_by == 'operator_name' %}
+                                <i class="bi bi-sort-{{ 'alpha-down' if order == 'asc' else 'alpha-up' }} text-primary"></i>
+                            {% else %}
+                                <i class="bi bi-chevron-expand opacity-50"></i>
+                            {% endif %}
+                        </a>
+                    </th>
+                    <th class="text-end">
+                        <a href="/admin/dpr?{{ query_str }}&sort_by=total_new_pc_rate&order={% if sort_by == 'total_new_pc_rate' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link">
+                            Total PC Rate 
+                            {% if sort_by == 'total_new_pc_rate' %}
+                                <i class="bi bi-sort-{{ 'numeric-down' if order == 'asc' else 'numeric-up' }} text-primary"></i>
+                            {% else %}
+                                <i class="bi bi-chevron-expand opacity-50"></i>
+                            {% endif %}
+                        </a>
+                    </th>
+                    <th class="text-center">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in records %}
+                <tr>
+                    <td>{{ record.date.strftime('%Y-%m-%d') if record.date else '' }}</td>
+                    <td class="fw-bold">{{ record.fitting_type }}</td>
+                    <td class="text-end font-monospace">{{ record.produce_qty }}</td>
+                    <td>{{ record.process_name or '-' }}</td>
+                    <td>{{ record.operator_name or '-' }}</td>
+                    <td class="text-end font-monospace text-success fw-bold">{{ "{:,.2f}".format(record.total_new_pc_rate or 0) }}</td>
+                    <td class="text-center">
+                        <div class="btn-group btn-group-sm" role="group">
+                            <a href="/dpr/records/{{ record.id }}" class="btn btn-outline-info" title="Details">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            <a href="/admin/dpr/edit/{{ record.id }}" class="btn btn-outline-primary" title="Edit">
+                                <i class="bi bi-pencil-square"></i>
+                            </a>
+                            <button type="button" class="btn btn-outline-danger" title="Delete" data-bs-toggle="modal" data-bs-target="#deleteModal{{ record.id }}">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+
+                        <!-- Single Record Delete Modal -->
+                        <div class="modal fade" id="deleteModal{{ record.id }}" tabindex="-1" aria-hidden="true">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <div class="modal-header bg-danger text-white">
+                                        <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Deletion</h5>
+                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                    </div>
+                                    <div class="modal-body text-start">
+                                        Are you sure you want to delete the DPR record for <strong>{{ record.part_code }}</strong> (Date: {{ record.date }})?
+                                        <br><br><span class="text-danger fw-bold">This action cannot be undone.</span>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                        <form action="/admin/dpr/delete/{{ record.id }}" method="POST">
+                                            <button type="submit" class="btn btn-danger fw-bold">Yes, Delete</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                        <h5>No DPR records found</h5>
+                        <p>Adjust your search filters or add a new record.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Delete All Modal -->
+<div class="modal fade" id="deleteAllModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-exclamation-octagon-fill me-2"></i>Delete All DPR Records</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you absolutely sure you want to delete <strong>ALL</strong> DPR records from the database?</p>
+                <p class="text-danger fw-bold mb-0">This operation cannot be reversed!</p>
+            </div>
+            <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form action="/admin/dpr/delete-all" method="POST">
+                    <button type="submit" class="btn btn-danger fw-bold"><i class="bi bi-trash3-fill me-1"></i> Yes, Delete All</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if total_pages > 1 %}
+<nav class="d-flex justify-content-between align-items-center mt-4" aria-label="Table navigation">
+    <div class="text-muted small">
+        Showing page <strong>{{ page }}</strong> of <strong>{{ total_pages }}</strong>
+    </div>
+    <ul class="pagination mb-0 shadow-sm">
+        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+            <a class="page-link" href="/admin/dpr?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ page - 1 }}">
+                <i class="bi bi-chevron-left"></i>
+            </a>
+        </li>
+        {% set start_page = max(1, page - 2) %}
+        {% set end_page = min(total_pages, page + 2) %}
+        {% for p in range(start_page, end_page + 1) %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="/admin/dpr?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ p }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+        <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+            <a class="page-link" href="/admin/dpr?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ page + 1 }}">
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function updateDropdownText() {
+        const checkboxes = document.querySelectorAll('input[name="fitting_types"]:checked');
+        const button = document.getElementById('fittingDropdown');
+        if (!button) return;
+        if (checkboxes.length === 0) {
+            button.textContent = '-- All Types --';
+        } else if (checkboxes.length === 1) {
+            button.textContent = checkboxes[0].value;
+        } else {
+            button.textContent = `${checkboxes.length} types selected`;
+        }
+    }
+    
+    document.querySelectorAll('input[name="fitting_types"]').forEach(cb => {
+        cb.addEventListener('change', updateDropdownText);
+    });
+    
+    updateDropdownText();
+</script>
+{% endblock %}

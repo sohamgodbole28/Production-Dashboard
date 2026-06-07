@@ -1,0 +1,173 @@
+{% extends "layout.html" %}
+
+{% block title %}Edit DPR Record - Admin Panel{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10 col-md-11">
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-pencil-square me-2 text-secondary"></i>Edit DPR Record</h5>
+                <a href="/admin/dpr" class="btn btn-outline-light btn-sm fw-bold">
+                    <i class="bi bi-arrow-left"></i> Back to List
+                </a>
+            </div>
+            <div class="card-body p-4">
+                
+                {% if error %}
+                <div class="alert alert-danger d-flex align-items-center" role="alert">
+                    <i class="bi bi-exclamation-circle-fill me-2"></i>
+                    <div>{{ error }}</div>
+                </div>
+                {% endif %}
+
+                {% if duplicate_warning %}
+                <div class="alert alert-warning border-warning" role="alert">
+                    <h5 class="alert-heading fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i> Possible Duplicate Record Found!</h5>
+                    <p class="mb-2">
+                        Another DPR record with the exact same <strong>Type of Fitting</strong> and <strong>Part Code</strong> already exists.
+                    </p>
+                    <hr class="my-2">
+                    <p class="mb-0 small text-muted">
+                        If you want to save this edit anyway, please click the <strong>"Save Anyway"</strong> button below. Otherwise, click <strong>"Cancel"</strong>.
+                    </p>
+                </div>
+                {% endif %}
+
+                <form action="/admin/dpr/edit/{{ record_id }}" method="POST">
+                    
+                    {% if duplicate_warning %}
+                    <input type="hidden" name="save_anyway" value="1">
+                    {% endif %}
+
+                    <!-- Section 1: Basic Identifiers -->
+                    <h6 class="details-section-header mb-3"><i class="bi bi-tags-fill me-1"></i>1. Key Identifiers (Required)</h6>
+                    <div class="row mb-4">
+                        <div class="col-md-3 mb-3">
+                            <label for="date_val" class="form-label">Date <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" id="date_val" name="date_val" value="{{ form_data.date_val or '' }}" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="shift_val" class="form-label">Shift <span class="text-danger">*</span></label>
+                            <select class="form-select" id="shift_val" name="shift_val" required>
+                                <option value="1" {% if form_data.shift_val == 1 %}selected{% endif %}>Shift 1</option>
+                                <option value="2" {% if form_data.shift_val == 2 %}selected{% endif %}>Shift 2</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="fitting_val" class="form-label">Type of Fitting <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="fitting_val" name="fitting_val" value="{{ form_data.fitting_val or '' }}" placeholder="e.g. BEND, TEE" list="fitting_types_list" required>
+                            <datalist id="fitting_types_list">
+                                {% for type in unique_types %}
+                                <option value="{{ type }}"></option>
+                                {% endfor %}
+                            </datalist>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="part_val" class="form-label">Part Code <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="part_val" name="part_val" value="{{ form_data.part_val or '' }}" placeholder="e.g. BS9BL0254EM4" required>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Physical Specifications -->
+                    <h6 class="details-section-header mb-3"><i class="bi bi-rulers me-1"></i>2. Physical Specifications</h6>
+                    <div class="row mb-4">
+                        <div class="col-md-4 mb-3">
+                            <label for="od_01" class="form-label">OD-01 (mm)</label>
+                            <input type="number" step="0.01" class="form-control" id="od_01" name="od_01" value="{{ form_data.od_01 or '' }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="od_02" class="form-label">OD-02 (mm)</label>
+                            <input type="number" step="0.01" class="form-control" id="od_02" name="od_02" value="{{ form_data.od_02 or '' }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="noms" class="form-label">NOMS</label>
+                            <input type="text" class="form-control" id="noms" name="noms" value="{{ form_data.noms or '' }}">
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Quantities & Operations -->
+                    <h6 class="details-section-header mb-3"><i class="bi bi-box-seam-fill me-1"></i>3. Quantities & Operations</h6>
+                    <div class="row mb-4">
+                        <div class="col-md-3 mb-3">
+                            <label for="produce_qty" class="form-label">Produce Qty</label>
+                            <input type="number" class="form-control" id="produce_qty" name="produce_qty" value="{{ form_data.produce_qty or 0 }}" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="ok_qty" class="form-label">Ok Qty</label>
+                            <input type="number" class="form-control" id="ok_qty" name="ok_qty" value="{{ form_data.ok_qty or 0 }}" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="rej_qty" class="form-label">Rej Qty</label>
+                            <input type="number" class="form-control" id="rej_qty" name="rej_qty" value="{{ form_data.rej_qty or 0 }}" required>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="grit" class="form-label">Grit Size</label>
+                            <input type="text" class="form-control" id="grit" name="grit" value="{{ form_data.grit or '' }}">
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="resource_code" class="form-label">Resource Code</label>
+                            <input type="text" class="form-control" id="resource_code" name="resource_code" value="{{ form_data.resource_code or '' }}">
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="process_name" class="form-label">Process Name</label>
+                            <input type="text" class="form-control" id="process_name" name="process_name" value="{{ form_data.process_name or '' }}">
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="operator_name" class="form-label">Operator Name</label>
+                            <input type="text" class="form-control" id="operator_name" name="operator_name" value="{{ form_data.operator_name or '' }}">
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label for="efficiency" class="form-label">Efficiency (%)</label>
+                            <input type="number" step="0.01" class="form-control" id="efficiency" name="efficiency" value="{{ form_data.efficiency or '' }}">
+                        </div>
+                    </div>
+
+                    <!-- Section 4: Rates & deductions -->
+                    <h6 class="details-section-header mb-3"><i class="bi bi-calculator-fill me-1"></i>4. Rates & Deductions</h6>
+                    <div class="row mb-4">
+                        <div class="col-md-4 mb-3">
+                            <label for="new_pc_rate" class="form-label">New PC Rate</label>
+                            <input type="number" step="0.01" class="form-control" id="new_pc_rate" name="new_pc_rate" value="{{ form_data.new_pc_rate or 0.0 }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="total_new_pc_rate" class="form-label">Total New PC Rate</label>
+                            <input type="number" step="0.01" class="form-control" id="total_new_pc_rate" name="total_new_pc_rate" value="{{ form_data.total_new_pc_rate or 0.0 }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="safety_ppe_cost_pc" class="form-label">Safety PPE Cost/Pc</label>
+                            <input type="number" step="0.01" class="form-control" id="safety_ppe_cost_pc" name="safety_ppe_cost_pc" value="{{ form_data.safety_ppe_cost_pc or 0.0 }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="total_safety_ppe_cost_deduction" class="form-label">Total PPE Deduction</label>
+                            <input type="number" step="0.01" class="form-control" id="total_safety_ppe_cost_deduction" name="total_safety_ppe_cost_deduction" value="{{ form_data.total_safety_ppe_cost_deduction or 0.0 }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="power_cut" class="form-label">Power Cut</label>
+                            <input type="number" step="0.01" class="form-control" id="power_cut" name="power_cut" value="{{ form_data.power_cut or 0.0 }}">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label for="other_work" class="form-label">Other Work</label>
+                            <input type="number" step="0.01" class="form-control" id="other_work" name="other_work" value="{{ form_data.other_work or 0.0 }}">
+                        </div>
+                        <div class="col-md-12 mb-3">
+                            <label for="remarks" class="form-label">Remarks</label>
+                            <textarea class="form-control" id="remarks" name="remarks" rows="2">{{ form_data.remarks or '' }}</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="d-flex justify-content-end gap-2 border-top pt-3">
+                        <a href="/admin/dpr" class="btn btn-secondary fw-bold px-4">Cancel</a>
+                        {% if duplicate_warning %}
+                        <button type="submit" class="btn btn-warning fw-bold px-4">Save Anyway</button>
+                        {% else %}
+                        <button type="submit" class="btn btn-primary fw-bold px-4">Save Edit</button>
+                        {% endif %}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

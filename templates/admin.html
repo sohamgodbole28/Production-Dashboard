@@ -1,0 +1,284 @@
+{% extends "layout.html" %}
+
+{% block title %}Admin Panel - Manufacturing Records{% endblock %}
+
+{% block content %}
+<!-- Construct query string to preserve multiple fitting_types in sorting and pagination -->
+{% set query_list = [] %}
+{% if fitting_types %}
+    {% for ft in fitting_types %}
+        {% set _ = query_list.append("fitting_types=" ~ ft) %}
+    {% endfor %}
+{% endif %}
+{% set _ = query_list.append("pps_no=" ~ pps_no) %}
+{% set _ = query_list.append("part_code=" ~ part_code) %}
+{% set query_str = query_list|join("&") %}
+
+<div class="row">
+    <!-- Main Content Area -->
+    <div class="col-lg-9 col-md-8">
+        
+        <!-- Alerts for password change -->
+        {% if request.query_params.get('pwd_success') == '1' %}
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            <strong>Success!</strong> Password changed successfully. The security warning banner has been cleared.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+
+        {% if request.query_params.get('pwd_error') == '1' %}
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <strong>Error!</strong> Failed to change password. Current password was incorrect.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+
+        {% if request.query_params.get('deleted_all') %}
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            <strong>Deleted!</strong> Successfully removed {{ request.query_params.get('deleted_all') }} records from the database.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+
+        <!-- Admin Actions Header -->
+        <div class="card mb-4">
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h4 class="mb-0 fw-bold text-primary"><i class="bi bi-database-fill-gear me-2"></i>Manufacturing Records Database</h4>
+                    <p class="mb-0 text-muted small">Perform CRUD actions, edit records, or import new Excel sheets.</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="/admin/add" class="btn btn-primary fw-bold">
+                        <i class="bi bi-plus-circle-fill me-1"></i> Add New Record
+                    </a>
+                    <a href="/admin/import" class="btn btn-success fw-bold">
+                        <i class="bi bi-file-earmark-arrow-up-fill me-1"></i> Import Excel File
+                    </a>
+                    {% if total_records > 0 %}
+                    <button type="button" class="btn btn-danger fw-bold" data-bs-toggle="modal" data-bs-target="#deleteAllModal">
+                        <i class="bi bi-trash3-fill me-1"></i> Delete All Records
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters Card -->
+        <div class="card mb-4">
+            <div class="card-header py-2 bg-light">
+                <span class="fw-bold text-secondary"><i class="bi bi-filter me-1"></i>Filter Records</span>
+            </div>
+            <div class="card-body py-3">
+                <form method="GET" action="/admin" class="row g-3">
+                    <!-- Multi-select Dropdown for Type of Fitting -->
+                    <div class="col-md-3">
+                        <div class="dropdown">
+                            <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center form-select form-select-sm" type="button" id="fittingDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                                -- All Types --
+                            </button>
+                            <ul class="dropdown-menu w-100 px-3 py-2" aria-labelledby="fittingDropdown" style="max-height: 250px; overflow-y: auto;">
+                                {% for type in unique_types %}
+                                <li class="py-1">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="fitting_types" value="{{ type }}" id="fitting_{{ loop.index }}" {% if type in fitting_types %}checked{% endif %}>
+                                        <label class="form-check-label w-100 small" for="fitting_{{ loop.index }}" style="cursor: pointer;">
+                                            {{ type }}
+                                        </label>
+                                    </div>
+                                </li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" class="form-control form-control-sm" name="pps_no" value="{{ pps_no }}" placeholder="PPS No">
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" class="form-control form-control-sm" name="part_code" value="{{ part_code }}" placeholder="Part Code">
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">Apply</button>
+                        <a href="/admin" class="btn btn-secondary btn-sm w-100 fw-bold">Reset</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Records Table -->
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0 align-middle">
+                <thead>
+                    <tr class="bg-dark text-white">
+                        <th>
+                            <a href="/admin?{{ query_str }}&sort_by=date&order={% if sort_by == 'date' and order == 'desc' %}asc{% else %}desc{% endif %}" class="sort-link text-white text-decoration-none">
+                                Date {% if sort_by == 'date' %}<i class="bi bi-sort-{{ 'alpha-down' if order == 'asc' else 'alpha-up' }}"></i>{% endif %}
+                            </a>
+                        </th>
+                        <th>Fitting Type</th>
+                        <th>PPS No</th>
+                        <th>Part Code</th>
+                        <th class="text-end">Produce Qty</th>
+                        <th class="text-end">Total Amount</th>
+                        <th class="text-center" style="width: 180px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in records %}
+                    <tr>
+                        <td>{{ record.date.strftime('%Y-%m-%d') if record.date else '' }}</td>
+                        <td class="fw-bold">{{ record.fitting_type }}</td>
+                        <td><code>{{ record.pps_no }}</code></td>
+                        <td><code>{{ record.part_code }}</code></td>
+                        <td class="text-end font-monospace">{{ record.produce_qty }}</td>
+                        <td class="text-end font-monospace fw-bold">₹{{ "{:,.2f}".format(record.total_amount) }}</td>
+                        <td class="text-center">
+                            <div class="d-flex justify-content-center gap-1">
+                                <a href="/records/{{ record.id }}" class="btn btn-sm btn-outline-secondary" title="View details">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="/admin/edit/{{ record.id }}" class="btn btn-sm btn-outline-warning" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form action="/admin/delete/{{ record.id }}" method="POST" onsubmit="return confirm('Are you sure you want to delete record #{{ record.id }}?');" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-4 text-muted">
+                            <i class="bi bi-inbox fs-2 d-block mb-2"></i> No records found.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        {% if total_pages > 1 %}
+        <nav class="d-flex justify-content-between align-items-center mt-3" aria-label="Table navigation">
+            <div class="text-muted small">
+                Showing page <strong>{{ page }}</strong> of <strong>{{ total_pages }}</strong> ({{ total_records }} total)
+            </div>
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item {% if page == 1 %}disabled{% endif %}">
+                    <a class="page-link" href="/admin?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ page - 1 }}">
+                        Previous
+                    </a>
+                </li>
+                
+                {% set start_page = max(1, page - 2) %}
+                {% set end_page = min(total_pages, page + 2) %}
+                
+                {% for p in range(start_page, end_page + 1) %}
+                <li class="page-item {% if p == page %}active{% endif %}">
+                    <a class="page-link" href="/admin?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ p }}">{{ p }}</a>
+                </li>
+                {% endfor %}
+                
+                <li class="page-item {% if page == total_pages %}disabled{% endif %}">
+                    <a class="page-link" href="/admin?{{ query_str }}&sort_by={{ sort_by }}&order={{ order }}&page={{ page + 1 }}">
+                        Next
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+
+    <!-- Sidebar Settings Panel -->
+    <div class="col-lg-3 col-md-4 mt-4 mt-md-0" id="change-password-section">
+        <div class="card">
+            <div class="card-header bg-dark text-white py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-shield-lock-fill me-2 text-secondary"></i>Admin Settings</h5>
+            </div>
+            <div class="card-body">
+                <h6 class="fw-bold border-bottom pb-2 mb-3">Change Admin Password</h6>
+                
+                <form action="/admin/change-password" method="POST">
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label small">Current Password</label>
+                        <input type="password" class="form-control form-control-sm" id="current_password" name="current_password" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label small">New Password</label>
+                        <input type="password" class="form-control form-control-sm" id="new_password" name="new_password" required minlength="6">
+                        <div class="form-text small" style="font-size: 0.75rem;">Minimum 6 characters.</div>
+                    </div>
+                    <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold">
+                        <i class="bi bi-key-fill me-1"></i> Update Password
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete All Confirmation Modal -->
+<div class="modal fade" id="deleteAllModal" tabindex="-1" aria-labelledby="deleteAllModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold" id="deleteAllModalLabel">
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Delete All Records
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-center mb-3">
+                    <i class="bi bi-trash3 text-danger" style="font-size: 3rem;"></i>
+                </div>
+                <p class="text-center fw-bold fs-5">
+                    Are you sure you want to delete ALL {{ total_records }} records?
+                </p>
+                <div class="alert alert-warning mb-0">
+                    <i class="bi bi-exclamation-circle-fill me-1"></i>
+                    <strong>Warning:</strong> This action is <strong>irreversible</strong>. All production records will be permanently removed from the database.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">
+                    <i class="bi bi-x-circle me-1"></i>Cancel
+                </button>
+                <form action="/admin/delete-all" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-danger fw-bold">
+                        <i class="bi bi-trash3-fill me-1"></i>Yes, Delete All Records
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function updateDropdownText() {
+        const checkboxes = document.querySelectorAll('input[name="fitting_types"]:checked');
+        const button = document.getElementById('fittingDropdown');
+        if (!button) return;
+        if (checkboxes.length === 0) {
+            button.textContent = '-- All Types --';
+        } else if (checkboxes.length === 1) {
+            button.textContent = checkboxes[0].value;
+        } else {
+            button.textContent = `${checkboxes.length} types selected`;
+        }
+    }
+    
+    // Attach listener to each checkbox
+    document.querySelectorAll('input[name="fitting_types"]').forEach(cb => {
+        cb.addEventListener('change', updateDropdownText);
+    });
+    
+    // Initial load trigger
+    updateDropdownText();
+</script>
+{% endblock %}
