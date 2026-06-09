@@ -12,11 +12,13 @@
 {% endif %}
 {% set _ = query_list.append("pps_no=" ~ pps_no) %}
 {% set _ = query_list.append("part_code=" ~ part_code) %}
+{% set _ = query_list.append("filter_month=" ~ filter_month) %}
+{% set _ = query_list.append("filter_year=" ~ filter_year) %}
 {% set query_str = query_list|join("&") %}
 
 <div class="row">
     <!-- Main Content Area -->
-    <div class="col-lg-9 col-md-8">
+    <div class="col-12">
         
         <!-- Alerts for password change -->
         {% if request.query_params.get('pwd_success') == '1' %}
@@ -58,9 +60,15 @@
                         <i class="bi bi-file-earmark-arrow-up-fill me-1"></i> Import Excel File
                     </a>
                     {% if total_records > 0 %}
-                    <button type="button" class="btn btn-danger fw-bold" data-bs-toggle="modal" data-bs-target="#deleteAllModal">
-                        <i class="bi bi-trash3-fill me-1"></i> Delete All Records
-                    </button>
+                    {% if active_filters %}
+                <button type="button" class="btn btn-danger btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#deleteAllModal">
+                    <i class="bi bi-trash-fill"></i> Delete Filtered Records
+                </button>
+                {% else %}
+                <button type="button" class="btn btn-danger btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#deleteAllModal">
+                    <i class="bi bi-trash-fill"></i> Delete All Records
+                </button>
+                {% endif %}
                     {% endif %}
                 </div>
             </div>
@@ -74,7 +82,7 @@
             <div class="card-body py-3">
                 <form method="GET" action="/admin" class="row g-3">
                     <!-- Multi-select Dropdown for Type of Fitting -->
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <div class="dropdown">
                             <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center form-select form-select-sm" type="button" id="fittingDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                                 -- All Types --
@@ -93,13 +101,38 @@
                             </ul>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="text" class="form-control form-control-sm" name="pps_no" value="{{ pps_no }}" placeholder="PPS No">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <input type="text" class="form-control form-control-sm" name="part_code" value="{{ part_code }}" placeholder="Part Code">
                     </div>
-                    <div class="col-md-3 d-flex gap-2">
+                    <div class="col-md-2">
+                        <select class="form-select form-select-sm" name="filter_month">
+                            <option value="">Month</option>
+                            <option value="1" {% if filter_month == 1 %}selected{% endif %}>Jan</option>
+                            <option value="2" {% if filter_month == 2 %}selected{% endif %}>Feb</option>
+                            <option value="3" {% if filter_month == 3 %}selected{% endif %}>Mar</option>
+                            <option value="4" {% if filter_month == 4 %}selected{% endif %}>Apr</option>
+                            <option value="5" {% if filter_month == 5 %}selected{% endif %}>May</option>
+                            <option value="6" {% if filter_month == 6 %}selected{% endif %}>Jun</option>
+                            <option value="7" {% if filter_month == 7 %}selected{% endif %}>Jul</option>
+                            <option value="8" {% if filter_month == 8 %}selected{% endif %}>Aug</option>
+                            <option value="9" {% if filter_month == 9 %}selected{% endif %}>Sep</option>
+                            <option value="10" {% if filter_month == 10 %}selected{% endif %}>Oct</option>
+                            <option value="11" {% if filter_month == 11 %}selected{% endif %}>Nov</option>
+                            <option value="12" {% if filter_month == 12 %}selected{% endif %}>Dec</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <select class="form-select form-select-sm" name="filter_year">
+                            <option value="">Year</option>
+                            {% for y in range(2020, 2036) %}
+                            <option value="{{ y }}" {% if filter_year == y %}selected{% endif %}>{{ y }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2 d-flex gap-2">
                         <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">Apply</button>
                         <a href="/admin" class="btn btn-secondary btn-sm w-100 fw-bold">Reset</a>
                     </div>
@@ -142,11 +175,38 @@
                                 <a href="/admin/edit/{{ record.id }}" class="btn btn-sm btn-outline-warning" title="Edit">
                                     <i class="bi bi-pencil"></i>
                                 </a>
-                                <form action="/admin/delete/{{ record.id }}" method="POST" onsubmit="return confirm('Are you sure you want to delete record #{{ record.id }}?');" class="d-inline">
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
-                                        <i class="bi bi-trash"></i>
-                                    </button>
-                                </form>
+                                <button type="button" class="btn btn-sm btn-outline-danger" title="Delete" data-bs-toggle="modal" data-bs-target="#deleteSingleModal{{ record.id }}">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                                
+                                <!-- Single Delete Modal -->
+                                <div class="modal fade" id="deleteSingleModal{{ record.id }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog modal-dialog-centered">
+                                        <div class="modal-content text-start">
+                                            <div class="modal-header bg-danger text-white">
+                                                <h5 class="modal-title fw-bold">
+                                                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Delete
+                                                </h5>
+                                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body text-center">
+                                                <i class="bi bi-trash3 text-danger mb-3" style="font-size: 3rem;"></i>
+                                                <p class="fs-5 fw-bold mb-1">Delete this record?</p>
+                                                <p class="text-muted small">Record ID: {{ record.id }} | Part: {{ record.part_code }}</p>
+                                                <div class="alert alert-warning mb-0 text-start">
+                                                    <i class="bi bi-exclamation-circle-fill me-1"></i>
+                                                    This action cannot be undone.
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">Cancel</button>
+                                                <form action="/admin/delete/{{ record.id }}" method="POST" class="d-inline">
+                                                    <button type="submit" class="btn btn-danger fw-bold">Delete Record</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -192,42 +252,15 @@
         </nav>
         {% endif %}
     </div>
-
-    <!-- Sidebar Settings Panel -->
-    <div class="col-lg-3 col-md-4 mt-4 mt-md-0" id="change-password-section">
-        <div class="card">
-            <div class="card-header bg-dark text-white py-3">
-                <h5 class="mb-0 fw-bold"><i class="bi bi-shield-lock-fill me-2 text-secondary"></i>Admin Settings</h5>
-            </div>
-            <div class="card-body">
-                <h6 class="fw-bold border-bottom pb-2 mb-3">Change Admin Password</h6>
-                
-                <form action="/admin/change-password" method="POST">
-                    <div class="mb-3">
-                        <label for="current_password" class="form-label small">Current Password</label>
-                        <input type="password" class="form-control form-control-sm" id="current_password" name="current_password" required>
-                    </div>
-                    <div class="mb-3">
-                        <label for="new_password" class="form-label small">New Password</label>
-                        <input type="password" class="form-control form-control-sm" id="new_password" name="new_password" required minlength="6">
-                        <div class="form-text small" style="font-size: 0.75rem;">Minimum 6 characters.</div>
-                    </div>
-                    <button type="submit" class="btn btn-warning btn-sm w-100 fw-bold">
-                        <i class="bi bi-key-fill me-1"></i> Update Password
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
 </div>
 
-<!-- Delete All Confirmation Modal -->
+<!-- Delete All/Filtered Confirmation Modal -->
 <div class="modal fade" id="deleteAllModal" tabindex="-1" aria-labelledby="deleteAllModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title fw-bold" id="deleteAllModalLabel">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i>Delete All Records
+                    <i class="bi bi-exclamation-triangle-fill me-2"></i>{% if active_filters %}Delete Filtered Records{% else %}Delete All Records{% endif %}
                 </h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -236,20 +269,20 @@
                     <i class="bi bi-trash3 text-danger" style="font-size: 3rem;"></i>
                 </div>
                 <p class="text-center fw-bold fs-5">
-                    Are you sure you want to delete ALL {{ total_records }} records?
+                    Are you sure you want to delete {% if active_filters %}these {{ total_records }} filtered records{% else %}ALL {{ total_records }} records{% endif %}?
                 </p>
                 <div class="alert alert-warning mb-0">
                     <i class="bi bi-exclamation-circle-fill me-1"></i>
-                    <strong>Warning:</strong> This action is <strong>irreversible</strong>. All production records will be permanently removed from the database.
+                    <strong>Warning:</strong> This action is <strong>irreversible</strong>. {% if active_filters %}The selected{% else %}All production{% endif %} records will be permanently removed from the database.
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary fw-bold" data-bs-dismiss="modal">
                     <i class="bi bi-x-circle me-1"></i>Cancel
                 </button>
-                <form action="/admin/delete-all" method="POST" class="d-inline">
+                <form action="/admin/delete-all?{{ query_str }}" method="POST" class="d-inline">
                     <button type="submit" class="btn btn-danger fw-bold">
-                        <i class="bi bi-trash3-fill me-1"></i>Yes, Delete All Records
+                        <i class="bi bi-trash3-fill me-1"></i>Yes, Delete {% if active_filters %}Filtered{% else %}All{% endif %} Records
                     </button>
                 </form>
             </div>
@@ -280,5 +313,14 @@
     
     // Initial load trigger
     updateDropdownText();
+
+    document.querySelector('form').addEventListener('submit', function(e) {
+        var month = document.querySelector('select[name="filter_month"]').value;
+        var year = document.querySelector('select[name="filter_year"]').value;
+        if (month && !year) {
+            e.preventDefault();
+            alert('Please select a Year when filtering by Month.');
+        }
+    });
 </script>
 {% endblock %}

@@ -58,7 +58,9 @@ def clean_pps_number(val):
         s = match.group(1).strip()
     return s
 
-def to_float(val, default=0.0):
+from typing import Any
+
+def to_float(val: Any, default: Any = 0.0) -> Any:
     if val is None or str(val).strip() == "" or str(val).lower() == "nan":
         return default
     try:
@@ -66,7 +68,7 @@ def to_float(val, default=0.0):
     except (ValueError, TypeError):
         return default
 
-def to_int(val, default=0):
+def to_int(val: Any, default: Any = 0) -> Any:
     if val is None or str(val).strip() == "" or str(val).lower() == "nan":
         return default
     try:

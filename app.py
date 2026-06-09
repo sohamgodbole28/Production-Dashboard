@@ -10,10 +10,11 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
+from sqlalchemy import extract
 from starlette.middleware.sessions import SessionMiddleware
 from database import engine, Base, SessionLocal, get_db
 from models import User, Record, DPRRecord
-from import_excel import import_records_from_excel, import_dpr_records_from_excel, clean_fitting_type, clean_part_code, clean_pps_number, to_float, to_int, parse_date
+from import_excel import import_records_from_excel, import_dpr_records_from_excel, clean_fitting_type, clean_part_code, clean_pps_number, to_float, parse_date
 STATS_FILE = 'import_stats.json'
 
 @asynccontextmanager
@@ -69,7 +70,7 @@ async def add_session_to_templates(request: Request, call_next):
         db.close()
     response = await call_next(request)
     return response
-app.add_middleware(SessionMiddleware, secret_key='manufacturing_secret_session_key_12345', max_age=86400)
+app.add_middleware(SessionMiddleware, secret_key='manufacturing_secret_session_key_12345', max_age=None)
 
 @app.get('/login', response_class=HTMLResponse)
 def login_get(request: Request):
@@ -91,7 +92,7 @@ def logout(request: Request):
     return RedirectResponse('/login', status_code=303)
 
 @app.get('/', response_class=HTMLResponse)
-def search_records(request: Request, fitting_types: list[str]=Query(None), pps_no: str=Query(None), part_code: str=Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
+def search_records(request: Request, fitting_types: list[str] | None = Query(None), pps_no: str | None = Query(None), part_code: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
     unique_types = [r[0] for r in db.query(Record.fitting_type).distinct().all() if r[0]]
     unique_types.sort()
     query = db.query(Record)
@@ -103,6 +104,12 @@ def search_records(request: Request, fitting_types: list[str]=Query(None), pps_n
         query = query.filter(Record.pps_no.ilike(f'%{clean_pps_number(pps_no)}%'))
     if part_code:
         query = query.filter(Record.part_code.ilike(f'%{clean_part_code(part_code)}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', Record.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', Record.date) == f_year)
     col = getattr(Record, sort_by, Record.date)
     if order == 'asc':
         query = query.order_by(col.asc())
@@ -121,7 +128,7 @@ def search_records(request: Request, fitting_types: list[str]=Query(None), pps_n
             os.remove(STATS_FILE)
         except Exception:
             pass
-    return templates.TemplateResponse(request=request, name='search.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'pps_no': pps_no or '', 'part_code': part_code or '', 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'first_run_stats': first_run_stats, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
+    return templates.TemplateResponse(request=request, name='search.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'pps_no': pps_no or '', 'part_code': part_code or '', 'filter_month': f_month or '', 'filter_year': f_year or '', 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'first_run_stats': first_run_stats, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
 
 @app.get('/records/{record_id}', response_class=HTMLResponse)
 def record_details(request: Request, record_id: int, db: Session=Depends(get_db)):
@@ -131,7 +138,7 @@ def record_details(request: Request, record_id: int, db: Session=Depends(get_db)
     return templates.TemplateResponse(request=request, name='record_details.html', context={'request': request, 'record': record, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
 
 @app.get('/admin', response_class=HTMLResponse)
-def admin_dashboard(request: Request, fitting_types: list[str]=Query(None), pps_no: str=Query(None), part_code: str=Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
+def admin_dashboard(request: Request, fitting_types: list[str] | None = Query(None), pps_no: str | None = Query(None), part_code: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
     username = get_current_username(request)
     if not username:
         return RedirectResponse('/login', status_code=303)
@@ -146,6 +153,12 @@ def admin_dashboard(request: Request, fitting_types: list[str]=Query(None), pps_
         query = query.filter(Record.pps_no.ilike(f'%{clean_pps_number(pps_no)}%'))
     if part_code:
         query = query.filter(Record.part_code.ilike(f'%{clean_part_code(part_code)}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', Record.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', Record.date) == f_year)
     col = getattr(Record, sort_by, Record.date)
     if order == 'asc':
         query = query.order_by(col.asc())
@@ -156,7 +169,7 @@ def admin_dashboard(request: Request, fitting_types: list[str]=Query(None), pps_
     total_records = query.count()
     records = query.offset(offset).limit(limit).all()
     total_pages = max(1, (total_records + limit - 1) // limit)
-    return templates.TemplateResponse(request=request, name='admin.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'pps_no': pps_no or '', 'part_code': part_code or '', 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'username': username, 'must_change_password': request.state.must_change_password})
+    return templates.TemplateResponse(request=request, name='admin.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'pps_no': pps_no or '', 'part_code': part_code or '', 'filter_month': f_month or '', 'filter_year': f_year or '', 'active_filters': bool(fitting_types or pps_no or part_code or f_month or f_year), 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'username': username, 'must_change_password': request.state.must_change_password})
 
 @app.get('/admin/add', response_class=HTMLResponse)
 def admin_add_get(request: Request, db: Session=Depends(get_db)):
@@ -264,11 +277,26 @@ def admin_delete_post(request: Request, record_id: int, db: Session=Depends(get_
     return RedirectResponse('/admin', status_code=303)
 
 @app.post('/admin/delete-all')
-def admin_delete_all(request: Request, db: Session=Depends(get_db)):
+def admin_delete_all(request: Request, fitting_types: list[str] | None = Query(None), pps_no: str | None = Query(None), part_code: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), db: Session=Depends(get_db)):
     username = get_current_username(request)
     if not username:
         return RedirectResponse('/login', status_code=303)
-    deleted_count = db.query(Record).delete()
+    query = db.query(Record)
+    if fitting_types:
+        clean_types = [clean_fitting_type(t) for t in fitting_types if t]
+        if clean_types:
+            query = query.filter(Record.fitting_type.in_(clean_types))
+    if pps_no:
+        query = query.filter(Record.pps_no.ilike(f'%{clean_pps_number(pps_no)}%'))
+    if part_code:
+        query = query.filter(Record.part_code.ilike(f'%{clean_part_code(part_code)}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', Record.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', Record.date) == f_year)
+    deleted_count = query.delete(synchronize_session=False)
     db.commit()
     if os.path.exists(STATS_FILE):
         os.remove(STATS_FILE)
@@ -320,7 +348,7 @@ def admin_change_password(request: Request, current_password: str=Form(...), new
     return RedirectResponse('/admin?pwd_success=1', status_code=303)
 
 @app.get('/export')
-def export_filtered_records(fitting_types: list[str]=Query(None), pps_no: str=Query(None), part_code: str=Query(None), db: Session=Depends(get_db)):
+def export_filtered_records(fitting_types: list[str] | None = Query(None), pps_no: str | None = Query(None), part_code: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), db: Session=Depends(get_db)):
     query = db.query(Record)
     if fitting_types:
         clean_types = [clean_fitting_type(t) for t in fitting_types if t]
@@ -330,6 +358,12 @@ def export_filtered_records(fitting_types: list[str]=Query(None), pps_no: str=Qu
         query = query.filter(Record.pps_no.ilike(f'%{clean_pps_number(pps_no)}%'))
     if part_code:
         query = query.filter(Record.part_code.ilike(f'%{clean_part_code(part_code)}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', Record.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', Record.date) == f_year)
     records = query.all()
     data = []
     for r in records:
@@ -347,7 +381,7 @@ def export_filtered_records(fitting_types: list[str]=Query(None), pps_no: str=Qu
 # ==========================================
 
 @app.get('/dpr', response_class=HTMLResponse)
-def search_dpr_records(request: Request, fitting_types: list[str]=Query(None), part_code: str=Query(None), operator_name: str=Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
+def search_dpr_records(request: Request, fitting_types: list[str] | None = Query(None), part_code: str | None = Query(None), operator_name: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
     unique_types = [r[0] for r in db.query(DPRRecord.fitting_type).distinct().all() if r[0]]
     unique_types.sort()
     query = db.query(DPRRecord)
@@ -359,6 +393,12 @@ def search_dpr_records(request: Request, fitting_types: list[str]=Query(None), p
         query = query.filter(DPRRecord.part_code.ilike(f'%{clean_part_code(part_code)}%'))
     if operator_name:
         query = query.filter(DPRRecord.operator_name.ilike(f'%{operator_name.strip()}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', DPRRecord.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', DPRRecord.date) == f_year)
     col = getattr(DPRRecord, sort_by, DPRRecord.date)
     if order == 'asc':
         query = query.order_by(col.asc())
@@ -369,7 +409,7 @@ def search_dpr_records(request: Request, fitting_types: list[str]=Query(None), p
     total_records = query.count()
     records = query.offset(offset).limit(limit).all()
     total_pages = max(1, (total_records + limit - 1) // limit)
-    return templates.TemplateResponse(request=request, name='dpr_search.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'part_code': part_code or '', 'operator_name': operator_name or '', 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
+    return templates.TemplateResponse(request=request, name='dpr_search.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'part_code': part_code or '', 'operator_name': operator_name or '', 'filter_month': f_month or '', 'filter_year': f_year or '', 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
 
 @app.get('/dpr/records/{record_id}', response_class=HTMLResponse)
 def dpr_record_details(request: Request, record_id: int, db: Session=Depends(get_db)):
@@ -379,7 +419,7 @@ def dpr_record_details(request: Request, record_id: int, db: Session=Depends(get
     return templates.TemplateResponse(request=request, name='dpr_record_details.html', context={'request': request, 'record': record, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
 
 @app.get('/admin/dpr', response_class=HTMLResponse)
-def admin_dpr_dashboard(request: Request, fitting_types: list[str]=Query(None), part_code: str=Query(None), operator_name: str=Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
+def admin_dpr_dashboard(request: Request, fitting_types: list[str] | None = Query(None), part_code: str | None = Query(None), operator_name: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), sort_by: str=Query('date'), order: str=Query('desc'), page: int=Query(1), db: Session=Depends(get_db)):
     username = get_current_username(request)
     if not username:
         return RedirectResponse('/login', status_code=303)
@@ -394,6 +434,12 @@ def admin_dpr_dashboard(request: Request, fitting_types: list[str]=Query(None), 
         query = query.filter(DPRRecord.part_code.ilike(f'%{clean_part_code(part_code)}%'))
     if operator_name:
         query = query.filter(DPRRecord.operator_name.ilike(f'%{operator_name.strip()}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', DPRRecord.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', DPRRecord.date) == f_year)
     col = getattr(DPRRecord, sort_by, DPRRecord.date)
     if order == 'asc':
         query = query.order_by(col.asc())
@@ -404,7 +450,7 @@ def admin_dpr_dashboard(request: Request, fitting_types: list[str]=Query(None), 
     total_records = query.count()
     records = query.offset(offset).limit(limit).all()
     total_pages = max(1, (total_records + limit - 1) // limit)
-    return templates.TemplateResponse(request=request, name='dpr_admin.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'part_code': part_code or '', 'operator_name': operator_name or '', 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'username': username, 'must_change_password': request.state.must_change_password})
+    return templates.TemplateResponse(request=request, name='dpr_admin.html', context={'request': request, 'records': records, 'unique_types': unique_types, 'fitting_types': fitting_types or [], 'part_code': part_code or '', 'operator_name': operator_name or '', 'filter_month': f_month or '', 'filter_year': f_year or '', 'active_filters': bool(fitting_types or part_code or operator_name or f_month or f_year), 'sort_by': sort_by, 'order': order, 'page': page, 'total_pages': total_pages, 'total_records': total_records, 'username': username, 'must_change_password': request.state.must_change_password})
 
 @app.post('/admin/dpr/delete/{record_id}')
 def admin_dpr_delete_post(request: Request, record_id: int, db: Session=Depends(get_db)):
@@ -419,16 +465,10 @@ def admin_dpr_delete_post(request: Request, record_id: int, db: Session=Depends(
     return RedirectResponse('/admin/dpr', status_code=303)
 
 @app.post('/admin/dpr/delete-all')
-def admin_dpr_delete_all(request: Request, db: Session=Depends(get_db)):
+def admin_dpr_delete_all(request: Request, fitting_types: list[str] | None = Query(None), part_code: str | None = Query(None), operator_name: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), db: Session=Depends(get_db)):
     username = get_current_username(request)
     if not username:
         return RedirectResponse('/login', status_code=303)
-    deleted_count = db.query(DPRRecord).delete()
-    db.commit()
-    return RedirectResponse('/admin/dpr?deleted_all=' + str(deleted_count), status_code=303)
-
-@app.get('/dpr/export')
-def export_dpr_records(fitting_types: list[str]=Query(None), part_code: str=Query(None), operator_name: str=Query(None), db: Session=Depends(get_db)):
     query = db.query(DPRRecord)
     if fitting_types:
         clean_types = [clean_fitting_type(t) for t in fitting_types if t]
@@ -438,6 +478,33 @@ def export_dpr_records(fitting_types: list[str]=Query(None), part_code: str=Quer
         query = query.filter(DPRRecord.part_code.ilike(f'%{clean_part_code(part_code)}%'))
     if operator_name:
         query = query.filter(DPRRecord.operator_name.ilike(f'%{operator_name.strip()}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', DPRRecord.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', DPRRecord.date) == f_year)
+    deleted_count = query.delete(synchronize_session=False)
+    db.commit()
+    return RedirectResponse('/admin/dpr?deleted_all=' + str(deleted_count), status_code=303)
+
+@app.get('/dpr/export')
+def export_dpr_records(fitting_types: list[str] | None = Query(None), part_code: str | None = Query(None), operator_name: str | None = Query(None), filter_month: str | None = Query(None), filter_year: str | None = Query(None), db: Session=Depends(get_db)):
+    query = db.query(DPRRecord)
+    if fitting_types:
+        clean_types = [clean_fitting_type(t) for t in fitting_types if t]
+        if clean_types:
+            query = query.filter(DPRRecord.fitting_type.in_(clean_types))
+    if part_code:
+        query = query.filter(DPRRecord.part_code.ilike(f'%{clean_part_code(part_code)}%'))
+    if operator_name:
+        query = query.filter(DPRRecord.operator_name.ilike(f'%{operator_name.strip()}%'))
+    f_month = int(filter_month) if filter_month and filter_month.isdigit() else None
+    f_year = int(filter_year) if filter_year and filter_year.isdigit() else None
+    if f_month:
+        query = query.filter(extract('month', DPRRecord.date) == f_month)
+    if f_year:
+        query = query.filter(extract('year', DPRRecord.date) == f_year)
     records = query.all()
     data = []
     for r in records:

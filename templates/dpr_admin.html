@@ -11,6 +11,8 @@
 {% endif %}
 {% set _ = query_list.append("part_code=" ~ part_code) %}
 {% set _ = query_list.append("operator_name=" ~ operator_name) %}
+{% set _ = query_list.append("filter_month=" ~ filter_month) %}
+{% set _ = query_list.append("filter_year=" ~ filter_year) %}
 {% set query_str = query_list|join("&") %}
 
 <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-2">
@@ -19,16 +21,24 @@
         <a href="/admin/dpr/add" class="btn btn-primary fw-bold shadow-sm">
             <i class="bi bi-plus-circle-fill me-1"></i> Add DPR Record
         </a>
+        {% if total_records > 0 %}
+        {% if active_filters %}
+        <button type="button" class="btn btn-outline-danger fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#deleteAllModal">
+            <i class="bi bi-trash3-fill me-1"></i> Clear Filtered DPR
+        </button>
+        {% else %}
         <button type="button" class="btn btn-outline-danger fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#deleteAllModal">
             <i class="bi bi-trash3-fill me-1"></i> Clear All DPR
         </button>
+        {% endif %}
+        {% endif %}
     </div>
 </div>
 
 <div class="card mb-4 shadow-sm border-0">
     <div class="card-body bg-light rounded">
         <form method="GET" action="/admin/dpr" class="row g-3">
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label for="fittingDropdown" class="form-label fw-bold">Type of Fitting</label>
                 <div class="dropdown">
                     <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start d-flex justify-content-between align-items-center form-select bg-white" type="button" id="fittingDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
@@ -48,15 +58,42 @@
                     </ul>
                 </div>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label for="part_code" class="form-label fw-bold">Part Code</label>
                 <input type="text" class="form-control" id="part_code" name="part_code" value="{{ part_code }}" placeholder="e.g. BS9BL0254EM4">
             </div>
-            <div class="col-md-3">
+            <div class="col-md-2">
                 <label for="operator_name" class="form-label fw-bold">Operator Name</label>
                 <input type="text" class="form-control" id="operator_name" name="operator_name" value="{{ operator_name }}" placeholder="e.g. John Doe">
             </div>
-            <div class="col-md-3 d-flex align-items-end gap-2">
+            <div class="col-md-2">
+                <label for="filter_month" class="form-label fw-bold">Month</label>
+                <select class="form-select" id="filter_month" name="filter_month">
+                    <option value="">-- All --</option>
+                    <option value="1" {% if filter_month == 1 %}selected{% endif %}>Jan</option>
+                    <option value="2" {% if filter_month == 2 %}selected{% endif %}>Feb</option>
+                    <option value="3" {% if filter_month == 3 %}selected{% endif %}>Mar</option>
+                    <option value="4" {% if filter_month == 4 %}selected{% endif %}>Apr</option>
+                    <option value="5" {% if filter_month == 5 %}selected{% endif %}>May</option>
+                    <option value="6" {% if filter_month == 6 %}selected{% endif %}>Jun</option>
+                    <option value="7" {% if filter_month == 7 %}selected{% endif %}>Jul</option>
+                    <option value="8" {% if filter_month == 8 %}selected{% endif %}>Aug</option>
+                    <option value="9" {% if filter_month == 9 %}selected{% endif %}>Sep</option>
+                    <option value="10" {% if filter_month == 10 %}selected{% endif %}>Oct</option>
+                    <option value="11" {% if filter_month == 11 %}selected{% endif %}>Nov</option>
+                    <option value="12" {% if filter_month == 12 %}selected{% endif %}>Dec</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label for="filter_year" class="form-label fw-bold">Year</label>
+                <select class="form-select" id="filter_year" name="filter_year">
+                    <option value="">-- All --</option>
+                    {% for y in range(2020, 2036) %}
+                    <option value="{{ y }}" {% if filter_year == y %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2 d-flex align-items-end gap-2">
                 <button type="submit" class="btn btn-dark w-100 fw-bold">
                     <i class="bi bi-funnel-fill me-1"></i> Filter
                 </button>
@@ -205,17 +242,17 @@
     <div class="modal-dialog">
         <div class="modal-content border-danger">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title"><i class="bi bi-exclamation-octagon-fill me-2"></i>Delete All DPR Records</h5>
+                <h5 class="modal-title"><i class="bi bi-exclamation-octagon-fill me-2"></i>{% if active_filters %}Delete Filtered DPR Records{% else %}Delete All DPR Records{% endif %}</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p>Are you absolutely sure you want to delete <strong>ALL</strong> DPR records from the database?</p>
+                <p>Are you absolutely sure you want to delete <strong>{% if active_filters %}these {{ total_records }} filtered{% else %}ALL{% endif %}</strong> DPR records from the database?</p>
                 <p class="text-danger fw-bold mb-0">This operation cannot be reversed!</p>
             </div>
             <div class="modal-footer bg-light">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <form action="/admin/dpr/delete-all" method="POST">
-                    <button type="submit" class="btn btn-danger fw-bold"><i class="bi bi-trash3-fill me-1"></i> Yes, Delete All</button>
+                <form action="/admin/dpr/delete-all?{{ query_str }}" method="POST">
+                    <button type="submit" class="btn btn-danger fw-bold"><i class="bi bi-trash3-fill me-1"></i> Yes, Delete {% if active_filters %}Filtered{% else %}All{% endif %}</button>
                 </form>
             </div>
         </div>
@@ -270,5 +307,14 @@
     });
     
     updateDropdownText();
+
+    document.querySelector('form').addEventListener('submit', function(e) {
+        var month = document.querySelector('select[name="filter_month"]').value;
+        var year = document.querySelector('select[name="filter_year"]').value;
+        if (month && !year) {
+            e.preventDefault();
+            alert('Please select a Year when filtering by Month.');
+        }
+    });
 </script>
 {% endblock %}
