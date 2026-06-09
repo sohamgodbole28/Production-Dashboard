@@ -51,6 +51,14 @@
                                     href="/dpr">DPR Records</a></li>
                         </ul>
                     </li>
+                    {% if request.session.get('username') == 'admin' %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.url.path == '/analytics' %}active{% endif %}"
+                            href="/analytics">
+                            <i class="bi bi-bar-chart-line-fill me-1"></i> Analytics
+                        </a>
+                    </li>
+                    {% endif %}
                     {% if request.session.get('username') %}
                     <li class="nav-item dropdown">
                         <a class="nav-link dropdown-toggle {% if request.url.path == '/admin' or request.url.path == '/admin/dpr' %}active{% endif %}"

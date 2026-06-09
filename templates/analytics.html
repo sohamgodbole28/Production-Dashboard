@@ -1,0 +1,473 @@
+{% extends "layout.html" %}
+
+{% block title %}Analytics & Profit Maximization{% endblock %}
+
+{% block head %}
+<!-- Include Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .chart-container {
+        position: relative;
+        height: 300px;
+        width: 100%;
+    }
+
+    .kpi-card {
+        transition: transform 0.2s ease-in-out;
+        border-left: 5px solid var(--bs-primary);
+    }
+
+    .kpi-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    .kpi-title {
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 700;
+        color: #6c757d;
+    }
+
+    .kpi-value {
+        font-size: 2rem;
+        font-weight: 800;
+    }
+
+    .projected-val {
+        color: var(--bs-success);
+        font-size: 1.1rem;
+        font-weight: 700;
+        display: none;
+    }
+
+    .slider-container {
+        background-color: #f8f9fa;
+        border-radius: 10px;
+        padding: 20px;
+        border: 1px solid #dee2e6;
+    }
+
+    .dark-mode .slider-container {
+        background-color: #2b2f32;
+        border-color: #495057;
+    }
+
+    .dark-mode .kpi-title {
+        color: #adb5bd;
+    }
+
+    .dark-mode .card {
+        background-color: #212529;
+        border-color: #495057;
+        color: #f8f9fa;
+    }
+
+    .dark-mode .form-text {
+        color: #adb5bd !important;
+    }
+
+    .dark-mode .form-text.small {
+        color: #adb5bd !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2 class="fw-bold mb-1"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Production Analytics</h2>
+
+    </div>
+</div>
+
+<!-- KPI Summary Cards -->
+<div class="row mb-4" id="kpi-section">
+    <div class="col-md-3 mb-3">
+        <div class="card kpi-card h-100 shadow-sm" style="border-left-color: #0d6efd;">
+            <div class="card-body">
+                <div class="kpi-title">Total Production</div>
+                <div class="kpi-value text-primary" id="kpi-produce">0</div>
+                <div class="projected-val" id="proj-produce"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card kpi-card h-100 shadow-sm" style="border-left-color: #198754;">
+            <div class="card-body">
+                <div class="kpi-title">OK Quantity</div>
+                <div class="kpi-value text-success" id="kpi-ok">0</div>
+                <div class="projected-val" id="proj-ok"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card kpi-card h-100 shadow-sm" style="border-left-color: #dc3545;">
+            <div class="card-body">
+                <div class="kpi-title">Rejection Rate</div>
+                <div class="kpi-value text-danger" id="kpi-rej-rate">0%</div>
+                <div class="projected-val" id="proj-rej-rate"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3 mb-3">
+        <div class="card kpi-card h-100 shadow-sm" style="border-left-color: #ffc107;">
+            <div class="card-body">
+                <div class="kpi-title">Total Revenue</div>
+                <div class="kpi-value text-warning" id="kpi-revenue">$0</div>
+                <div class="projected-val" id="proj-revenue"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row mb-4">
+    <div class="col-lg-8 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-bar-chart-fill me-2 text-primary"></i>Production & Rejection
+                    Trends</h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header py-3">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Top Fitting Types</h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-lg-12 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-header py-3">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-currency-dollar me-2 text-success"></i>Revenue Timeline</h6>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="lineChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- What-If Simulator -->
+<div class="row mb-5">
+    <div class="col-12">
+        <div class="card shadow-sm border-success" style="border-width: 2px;">
+            <div class="card-header bg-success text-white py-3 d-flex align-items-center">
+                <i class="bi bi-magic fs-4 me-2"></i>
+                <div>
+                    <h5 class="mb-0 fw-bold">Profit Maximizer</h5>
+                    <small>Adjust the parameters below to see how optimizing production and minimizing overhead costs
+                        impacts your estimated net profit.</small>
+                </div>
+            </div>
+            <div class="card-body slider-container">
+                <div class="row">
+                    <div class="col-md-6 mb-4">
+                        <label for="slider-scale" class="form-label fw-bold d-flex justify-content-between">
+                            <span>Target Production Scale Increase</span>
+                            <span id="val-scale" class="badge bg-primary">+0%</span>
+                        </label>
+                        <input type="range" class="form-range" id="slider-scale" min="0" max="100" value="0" step="1">
+                        <div class="form-text small">Simulate scaling up your base production volume and efficiency.
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-4">
+                        <label for="slider-rej" class="form-label fw-bold d-flex justify-content-between">
+                            <span>Target Rejection Rate Reduction</span>
+                            <span id="val-rej" class="badge bg-danger">0%</span>
+                        </label>
+                        <input type="range" class="form-range" id="slider-rej" min="0" max="100" value="0" step="1">
+                        <div class="form-text small">Simulate reducing your current rejection quantity by a percentage.
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-4">
+                        <label for="slider-cost" class="form-label fw-bold d-flex justify-content-between">
+                            <span>Misc Cost Minimization (PPE)</span>
+                            <span id="val-cost" class="badge bg-warning text-dark">0%</span>
+                        </label>
+                        <input type="range" class="form-range" id="slider-cost" min="0" max="100" value="0" step="1">
+                        <div class="form-text small">Simulate reducing overhead PPE costs tracked in your DPR records.
+                        </div>
+                    </div>
+                    <div class="col-md-6 mb-4">
+                        <label for="slider-downtime" class="form-label fw-bold d-flex justify-content-between">
+                            <span>Downtime Minimization (Power Cuts/Other)</span>
+                            <span id="val-downtime" class="badge bg-secondary">0%</span>
+                        </label>
+                        <input type="range" class="form-range" id="slider-downtime" min="0" max="100" value="0"
+                            step="1">
+                        <div class="form-text small">Simulate reducing lost revenue from power cuts and other
+                            miscellaneous downtime.</div>
+                    </div>
+                </div>
+                <div class="row mt-3">
+                    <div class="col-12 text-center p-3 bg-light rounded border dark-mode-invert">
+                        <h4 class="mb-1 text-success fw-bold">Projected Net Profit Gain: <span
+                                id="projected-gain">+$0.00</span></h4>
+                        <p class="text-muted mb-0 small form-text">This is the estimated additional net profit generated
+                            over the recorded period based on your slider optimizations.</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+</div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        let rawData = null;
+        let barChartInstance = null;
+        let lineChartInstance = null;
+        let pieChartInstance = null;
+
+        // Fetch data from API
+        fetch('/api/analytics/data')
+            .then(res => res.json())
+            .then(data => {
+                rawData = data;
+                initDashboard(data);
+            })
+            .catch(err => console.error("Error fetching analytics data:", err));
+
+        function formatCurrency(val) {
+            return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
+        }
+
+        function formatNum(val) {
+            return new Intl.NumberFormat('en-IN').format(val);
+        }
+
+        function initDashboard(data) {
+            // Render KPIs
+            document.getElementById('kpi-produce').innerText = formatNum(data.kpis.total_produce);
+            document.getElementById('kpi-ok').innerText = formatNum(data.kpis.total_ok);
+            document.getElementById('kpi-rej-rate').innerText = data.kpis.average_rejection_rate.toFixed(1) + '%';
+            document.getElementById('kpi-revenue').innerText = formatCurrency(data.kpis.total_revenue);
+
+            // Chart.js Default styling
+            Chart.defaults.color = localStorage.getItem('theme') === 'dark' ? '#adb5bd' : '#6c757d';
+            Chart.defaults.font.family = "'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+            renderCharts(data);
+            setupSliders();
+        }
+
+        function renderCharts(data) {
+            // 1. Bar Chart (Produce vs OK vs Rej)
+            const ctxBar = document.getElementById('barChart').getContext('2d');
+            barChartInstance = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: data.time_series.labels,
+                    datasets: [
+                        {
+                            label: 'Produced',
+                            data: data.time_series.produce_qty,
+                            backgroundColor: 'rgba(13, 110, 253, 0.7)',
+                            borderRadius: 4
+                        },
+                        {
+                            label: 'Rejected',
+                            data: data.time_series.rej_qty,
+                            backgroundColor: 'rgba(220, 53, 69, 0.8)',
+                            borderRadius: 4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // 2. Pie Chart (Fitting Types)
+            const ctxPie = document.getElementById('pieChart').getContext('2d');
+            pieChartInstance = new Chart(ctxPie, {
+                type: 'doughnut',
+                data: {
+                    labels: data.distribution.labels,
+                    datasets: [{
+                        data: data.distribution.data,
+                        backgroundColor: [
+                            '#0d6efd', '#6610f2', '#6f42c1', '#d63384', '#dc3545',
+                            '#fd7e14', '#ffc107', '#198754', '#20c997', '#0dcaf0'
+                        ],
+                        borderWidth: 2,
+                        borderColor: localStorage.getItem('theme') === 'dark' ? '#212529' : '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    cutout: '60%'
+                }
+            });
+
+            // 3. Line Chart (Revenue)
+            const ctxLine = document.getElementById('lineChart').getContext('2d');
+            lineChartInstance = new Chart(ctxLine, {
+                type: 'line',
+                data: {
+                    labels: data.time_series.labels,
+                    datasets: [{
+                        label: 'Total Revenue (Actual)',
+                        data: data.time_series.revenue,
+                        borderColor: '#198754',
+                        backgroundColor: 'rgba(25, 135, 84, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.3,
+                        fill: true,
+                        pointBackgroundColor: '#198754'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(0,0,0,0.05)' },
+                            ticks: { callback: function (val) { return '₹' + (val / 1000).toFixed(0) + 'k'; } }
+                        },
+                        x: { grid: { display: false } }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: { label: function (ctx) { return formatCurrency(ctx.raw); } }
+                        }
+                    }
+                }
+            });
+        }
+
+
+
+        function setupSliders() {
+            document.getElementById('slider-scale').addEventListener('input', updateProjections);
+            document.getElementById('slider-rej').addEventListener('input', updateProjections);
+            document.getElementById('slider-cost').addEventListener('input', updateProjections);
+            document.getElementById('slider-downtime').addEventListener('input', updateProjections);
+        }
+
+        function updateProjections() {
+            if (!rawData) return;
+
+            const scalePct = parseInt(document.getElementById('slider-scale').value) / 100.0;
+            const rejPct = parseInt(document.getElementById('slider-rej').value) / 100.0;
+            const costPct = parseInt(document.getElementById('slider-cost').value) / 100.0;
+            const downPct = parseInt(document.getElementById('slider-downtime').value) / 100.0;
+
+            document.getElementById('val-scale').innerText = '+' + (scalePct * 100).toFixed(0) + '%';
+            document.getElementById('val-rej').innerText = (rejPct * 100).toFixed(0) + '%';
+            document.getElementById('val-cost').innerText = (costPct * 100).toFixed(0) + '%';
+            document.getElementById('val-downtime').innerText = (downPct * 100).toFixed(0) + '%';
+
+            // Base KPIs
+            const baseProduce = rawData.kpis.total_produce || 0;
+            const baseRej = rawData.kpis.total_rej || 0;
+            const baseRevenue = rawData.kpis.total_revenue || 0;
+            const basePPE = rawData.kpis.total_ppe_cost || 0;
+            const baseDowntime = rawData.kpis.total_downtime || 0;
+            const baseOk = rawData.kpis.total_ok || 0;
+
+            // 1. Scale up production
+            const newProduce = baseProduce * (1 + scalePct);
+
+            // 2. Adjust Rejections
+            const scaledBaseRej = baseProduce > 0 ? newProduce * (baseRej / baseProduce) : 0;
+            const savedRej = scaledBaseRej * rejPct;
+            const finalRej = scaledBaseRej - savedRej;
+            const finalOk = newProduce - finalRej;
+
+            // 3. Calculate New Revenue
+            const revPerOk = baseOk > 0 ? baseRevenue / baseOk : 0;
+            const newRevenue = finalOk * revPerOk;
+
+            // 4. Calculate Net Cost Reductions
+            const scaledPPE = basePPE * (1 + scalePct);
+            const savedPPE = scaledPPE * costPct;
+
+            const scaledDowntime = baseDowntime * (1 + scalePct);
+            const savedDowntime = scaledDowntime * downPct;
+
+            // Profit Gain = (New Rev - Base Rev) + Saved PPE + Saved Downtime
+            const revGain = newRevenue - baseRevenue;
+            const totalNetGain = revGain + savedPPE + savedDowntime;
+
+            const newRejRate = newProduce > 0 ? (finalRej / newProduce * 100) : 0;
+
+            // Update UI
+            showProjected('proj-produce', formatNum(newProduce), scalePct > 0);
+            showProjected('proj-ok', formatNum(finalOk), (scalePct > 0 || rejPct > 0));
+            showProjected('proj-rej-rate', newRejRate.toFixed(1) + '%', rejPct > 0);
+            showProjected('proj-revenue', formatCurrency(newRevenue), (scalePct > 0 || rejPct > 0));
+
+            document.getElementById('projected-gain').innerText = '+' + formatCurrency(totalNetGain);
+
+
+        }
+
+        function showProjected(elementId, text, show) {
+            const el = document.getElementById(elementId);
+            if (show) {
+                el.innerHTML = `<i class="bi bi-arrow-right text-muted mx-1"></i> ${text}`;
+                el.style.display = 'block';
+            } else {
+                el.style.display = 'none';
+            }
+        }
+    });
+</script>
+<style>
+    .dark-mode-invert {
+        background-color: #212529 !important;
+        border-color: #495057 !important;
+    }
+
+    .dark-mode-invert {
+        background-color: #212529 !important;
+        border-color: #495057 !important;
+    }
+
+    .dark-mode .form-text {
+        color: #adb5bd !important;
+    }
+
+    .dark-mode .form-text.small {
+        color: #adb5bd !important;
+    }
+</style>
+{% endblock %}

@@ -608,3 +608,100 @@ def admin_dpr_edit_post(request: Request, record_id: int, date_val: str=Form(...
     record.other_work = other_work
     db.commit()
     return RedirectResponse('/admin/dpr', status_code=303)
+
+
+# ==========================================
+# ANALYTICS ROUTES
+# ==========================================
+
+from fastapi.responses import JSONResponse
+
+@app.get('/analytics', response_class=HTMLResponse)
+def analytics_dashboard(request: Request, db: Session = Depends(get_db)):
+    if request.state.username != 'admin':
+        return RedirectResponse('/', status_code=303)
+    return templates.TemplateResponse(request=request, name='analytics.html', context={'request': request, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
+
+@app.get('/api/analytics/data')
+def analytics_data(request: Request, db: Session = Depends(get_db)):
+    if request.state.username != 'admin':
+        return JSONResponse({'error': 'Unauthorized'}, status_code=403)
+    # Fetch Standard Records Data
+    records = db.query(Record).all()
+    dpr_records = db.query(DPRRecord).all()
+    
+    # Aggregate over time (by YYYY-MM)
+    time_series = {}
+    type_distribution = {}
+    
+    total_produce = 0
+    total_ok = 0
+    total_rej = 0
+    total_revenue = 0.0
+    
+    total_ppe_cost = 0.0
+    total_downtime = 0.0
+    
+    for r in records:
+        if not r.date:
+            continue
+        month_key = r.date.strftime('%Y-%m')
+        if month_key not in time_series:
+            time_series[month_key] = {'produce_qty': 0, 'ok_qty': 0, 'rej_qty': 0, 'total_amount': 0.0}
+            
+        time_series[month_key]['produce_qty'] += r.produce_qty
+        time_series[month_key]['ok_qty'] += r.ok_qty
+        time_series[month_key]['rej_qty'] += r.rej_qty
+        time_series[month_key]['total_amount'] += r.total_amount
+        
+        ft = r.fitting_type or 'Unknown'
+        if ft not in type_distribution:
+            type_distribution[ft] = 0
+        type_distribution[ft] += r.produce_qty
+        
+        total_produce += r.produce_qty
+        total_ok += r.ok_qty
+        total_rej += r.rej_qty
+        total_revenue += r.total_amount
+        
+    for d in dpr_records:
+        total_ppe_cost += d.total_safety_ppe_cost_deduction
+        total_downtime += (d.power_cut + d.other_work)
+
+    # Sort time series chronologically
+    sorted_months = sorted(time_series.keys())
+    
+    labels = sorted_months
+    produce_data = [time_series[m]['produce_qty'] for m in sorted_months]
+    ok_data = [time_series[m]['ok_qty'] for m in sorted_months]
+    rej_data = [time_series[m]['rej_qty'] for m in sorted_months]
+    revenue_data = [time_series[m]['total_amount'] for m in sorted_months]
+    
+    # Top 10 fitting types for pie chart
+    top_types = sorted(type_distribution.items(), key=lambda x: x[1], reverse=True)[:10]
+    pie_labels = [x[0] for x in top_types]
+    pie_data = [x[1] for x in top_types]
+    
+    return JSONResponse({
+        'time_series': {
+            'labels': labels,
+            'produce_qty': produce_data,
+            'ok_qty': ok_data,
+            'rej_qty': rej_data,
+            'revenue': revenue_data
+        },
+        'distribution': {
+            'labels': pie_labels,
+            'data': pie_data
+        },
+        'kpis': {
+            'total_produce': total_produce,
+            'total_ok': total_ok,
+            'total_rej': total_rej,
+            'total_revenue': total_revenue,
+            'total_ppe_cost': total_ppe_cost,
+            'total_downtime': total_downtime,
+            'average_rejection_rate': (total_rej / total_produce * 100) if total_produce > 0 else 0
+        }
+    })
+
