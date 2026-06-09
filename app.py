@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import extract
 from starlette.middleware.sessions import SessionMiddleware
 from database import engine, Base, SessionLocal, get_db
-from models import User, Record, DPRRecord
+from models import User, Record, DPRRecord, UploadedFile
+import hashlib
 from import_excel import import_records_from_excel, import_dpr_records_from_excel, clean_fitting_type, clean_part_code, clean_pps_number, to_float, parse_date
 STATS_FILE = 'import_stats.json'
 
@@ -318,13 +319,31 @@ async def admin_import_post(request: Request, file: UploadFile=File(...), file_t
         return templates.TemplateResponse(request=request, name='import_excel.html', context={'request': request, 'username': username, 'must_change_password': request.state.must_change_password, 'stats': None, 'error': 'Invalid file type. Please upload an Excel file (.xlsx or .xls)'})
     temp_path = os.path.join('uploads', file.filename)
     try:
+        import shutil
         with open(temp_path, 'wb') as f:
-            content = await file.read()
-            f.write(content)
+            shutil.copyfileobj(file.file, f)
+            
+        sha256_hash = hashlib.sha256()
+        with open(temp_path, "rb") as f:
+            for byte_block in iter(lambda: f.read(4096), b""):
+                sha256_hash.update(byte_block)
+        file_hash = sha256_hash.hexdigest()
+        
+        existing_file = db.query(UploadedFile).filter(UploadedFile.file_hash == file_hash).first()
+        if existing_file:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+            return templates.TemplateResponse(request=request, name='import_excel.html', context={'request': request, 'username': username, 'must_change_password': request.state.must_change_password, 'stats': None, 'error': f'This exact file ({existing_file.filename}) has already been uploaded.'})
+
         if file_type == "dpr":
             stats = import_dpr_records_from_excel(db, temp_path)
         else:
             stats = import_records_from_excel(db, temp_path)
+        
+        new_upload = UploadedFile(filename=file.filename, file_hash=file_hash)
+        db.add(new_upload)
+        db.commit()
+        
         if os.path.exists(temp_path):
             os.remove(temp_path)
         return templates.TemplateResponse(request=request, name='import_excel.html', context={'request': request, 'username': username, 'must_change_password': request.state.must_change_password, 'stats': stats, 'error': None})

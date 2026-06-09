@@ -69,3 +69,11 @@ class DPRRecord(Base):
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+class UploadedFile(Base):
+    __tablename__ = "uploaded_files"
+
+    id = Column(Integer, primary_key=True, index=True)
+    filename = Column(String(255), nullable=False)
+    file_hash = Column(String(64), unique=True, index=True, nullable=False)
+    uploaded_at = Column(DateTime(timezone=True), server_default=func.now())
