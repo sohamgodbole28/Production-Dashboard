@@ -623,12 +623,28 @@ def analytics_dashboard(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request=request, name='analytics.html', context={'request': request, 'username': request.state.username, 'must_change_password': request.state.must_change_password})
 
 @app.get('/api/analytics/data')
-def analytics_data(request: Request, db: Session = Depends(get_db)):
+def analytics_data(request: Request, start_date: str | None = Query(None), end_date: str | None = Query(None), db: Session = Depends(get_db)):
     if request.state.username != 'admin':
         return JSONResponse({'error': 'Unauthorized'}, status_code=403)
+        
+    record_query = db.query(Record)
+    dpr_query = db.query(DPRRecord)
+    
+    if start_date:
+        parsed_start = parse_date(start_date)
+        if parsed_start:
+            record_query = record_query.filter(Record.date >= parsed_start)
+            dpr_query = dpr_query.filter(DPRRecord.date >= parsed_start)
+            
+    if end_date:
+        parsed_end = parse_date(end_date)
+        if parsed_end:
+            record_query = record_query.filter(Record.date <= parsed_end)
+            dpr_query = dpr_query.filter(DPRRecord.date <= parsed_end)
+            
     # Fetch Standard Records Data
-    records = db.query(Record).all()
-    dpr_records = db.query(DPRRecord).all()
+    records = record_query.all()
+    dpr_records = dpr_query.all()
     
     # Aggregate over time (by YYYY-MM)
     time_series = {}

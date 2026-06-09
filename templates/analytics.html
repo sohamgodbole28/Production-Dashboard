@@ -76,9 +76,16 @@
 
 {% block content %}
 <div class="row mb-4">
-    <div class="col-12">
-        <h2 class="fw-bold mb-1"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Production Analytics</h2>
-
+    <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <h2 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Production Analytics</h2>
+        <div class="d-flex align-items-center gap-2 bg-light p-2 rounded border dark-mode-invert">
+            <label for="start_date" class="form-label mb-0 fw-bold small text-muted">From:</label>
+            <input type="date" id="start_date" class="form-control form-control-sm w-auto">
+            <label for="end_date" class="form-label mb-0 fw-bold small text-muted">To:</label>
+            <input type="date" id="end_date" class="form-control form-control-sm w-auto">
+            <button id="apply_filter" class="btn btn-primary btn-sm"><i class="bi bi-funnel-fill me-1"></i>Apply</button>
+            <button id="clear_filter" class="btn btn-outline-secondary btn-sm" title="Clear Filters"><i class="bi bi-x-circle"></i></button>
+        </div>
     </div>
 </div>
 
@@ -246,13 +253,36 @@
         let pieChartInstance = null;
 
         // Fetch data from API
-        fetch('/api/analytics/data')
-            .then(res => res.json())
-            .then(data => {
-                rawData = data;
-                initDashboard(data);
-            })
-            .catch(err => console.error("Error fetching analytics data:", err));
+        function fetchAnalyticsData() {
+            let url = '/api/analytics/data';
+            let startDate = document.getElementById('start_date').value;
+            let endDate = document.getElementById('end_date').value;
+            
+            let params = new URLSearchParams();
+            if (startDate) params.append('start_date', startDate);
+            if (endDate) params.append('end_date', endDate);
+            
+            if (params.toString()) {
+                url += '?' + params.toString();
+            }
+
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    rawData = data;
+                    initDashboard(data);
+                })
+                .catch(err => console.error("Error fetching analytics data:", err));
+        }
+
+        fetchAnalyticsData();
+
+        document.getElementById('apply_filter').addEventListener('click', fetchAnalyticsData);
+        document.getElementById('clear_filter').addEventListener('click', function() {
+            document.getElementById('start_date').value = '';
+            document.getElementById('end_date').value = '';
+            fetchAnalyticsData();
+        });
 
         function formatCurrency(val) {
             return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(val);
@@ -278,6 +308,10 @@
         }
 
         function renderCharts(data) {
+            if (barChartInstance) barChartInstance.destroy();
+            if (pieChartInstance) pieChartInstance.destroy();
+            if (lineChartInstance) lineChartInstance.destroy();
+
             // 1. Bar Chart (Produce vs OK vs Rej)
             const ctxBar = document.getElementById('barChart').getContext('2d');
             barChartInstance = new Chart(ctxBar, {
