@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, Date, DateTime, Boolean, Text
+from sqlalchemy import Column, Integer, String, Float, Date, DateTime, Boolean, Text, ForeignKey
 from sqlalchemy.sql import func
 from database import Base
 
@@ -20,6 +20,7 @@ class Record(Base):
     fitting_type = Column(String(50), nullable=False, index=True)
     pps_no = Column(String(50), nullable=False, index=True)
     part_code = Column(String(100), nullable=False, index=True)
+    operation_type = Column(String(100), nullable=True, index=True)
     od_01 = Column(Float, nullable=True)
     od_02 = Column(Float, nullable=True)
     noms = Column(String(50), nullable=True)
@@ -36,9 +37,9 @@ class Record(Base):
     load_amount = Column(Float, nullable=False, default=0.0)
     total_amount = Column(Float, nullable=False, default=0.0)
     extra_rate = Column(Float, nullable=True)
-    
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    uploaded_file_id = Column(Integer, ForeignKey("uploaded_files.id", ondelete="CASCADE"), nullable=True)
 
 class DPRRecord(Base):
     __tablename__ = "dpr_records"
@@ -48,6 +49,7 @@ class DPRRecord(Base):
     shift = Column(Integer, nullable=False)
     fitting_type = Column(String(50), nullable=False, index=True)
     part_code = Column(String(100), nullable=False, index=True)
+    operation_type = Column(String(100), nullable=True, index=True)
     od_01 = Column(Float, nullable=True)
     od_02 = Column(Float, nullable=True)
     noms = Column(String(50), nullable=True)
@@ -66,9 +68,9 @@ class DPRRecord(Base):
     total_safety_ppe_cost_deduction = Column(Float, nullable=False, default=0.0)
     power_cut = Column(Float, nullable=False, default=0.0)
     other_work = Column(Float, nullable=False, default=0.0)
-    
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    uploaded_file_id = Column(Integer, ForeignKey("uploaded_files.id", ondelete="CASCADE"), nullable=True)
 
 class UploadedFile(Base):
     __tablename__ = "uploaded_files"

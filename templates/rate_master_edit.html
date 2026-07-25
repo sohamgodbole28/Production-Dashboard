@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+
+{% block title %}Edit Rate - Rate Master{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center justify-content-between mb-4">
+    <h2><i class="bi bi-pencil-square me-2 text-primary"></i> Edit Rate</h2>
+    <a href="/rate-master" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i> Back to Master</a>
+</div>
+
+<div class="card shadow-sm max-w-4xl mx-auto">
+    <div class="card-header bg-primary text-white fw-bold d-flex justify-content-between">
+        <span>Edit Rate ID: {{ record.id }}</span>
+        <span>
+            <form action="/rate-master/delete/{{ record.id }}" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this rate?');">
+                <button type="submit" class="btn btn-sm btn-danger"><i class="bi bi-trash"></i> Delete</button>
+            </form>
+        </span>
+    </div>
+    <div class="card-body bg-light">
+        <form method="POST" action="/rate-master/edit/{{ record.id }}">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Effective Date</label>
+                    <input type="date" class="form-control" name="effective_date" value="{{ record.effective_date }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Part Code *</label>
+                    <input type="text" class="form-control" name="part_code" required value="{{ record.part_code }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">PPS No</label>
+                    <input type="text" class="form-control" name="pps_no" value="{{ record.pps_no or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Fitting Type</label>
+                    <input type="text" class="form-control" name="fitting_type" value="{{ record.fitting_type or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">OD 1</label>
+                    <input type="number" step="0.01" class="form-control" name="od_01" value="{{ record.od_01 or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">OD 2</label>
+                    <input type="number" step="0.01" class="form-control" name="od_02" value="{{ record.od_02 or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Process Name</label>
+                    <input type="text" class="form-control" name="process_name" value="{{ record.process_name or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Machine / Method</label>
+                    <input type="text" class="form-control" name="machine_method" value="{{ record.machine_method or '' }}">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="Active" {% if record.status == 'Active' %}selected{% endif %}>Active</option>
+                        <option value="Inactive" {% if record.status == 'Inactive' %}selected{% endif %}>Inactive</option>
+                        <option value="Superseded" {% if record.status == 'Superseded' %}selected{% endif %}>Superseded</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-success fw-bold">Selling Rate (₹) *</label>
+                    <input type="number" step="0.01" class="form-control border-success" name="selling_rate" required value="{{ record.selling_rate }}">
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label text-danger fw-bold">Production Rate (₹) *</label>
+                    <input type="number" step="0.01" class="form-control border-danger" name="production_rate" required value="{{ record.production_rate }}">
+                </div>
+            </div>
+            
+            <hr class="my-4">
+            
+            <div class="d-flex justify-content-end gap-2">
+                <button type="submit" class="btn btn-primary px-4 fw-bold"><i class="bi bi-save me-1"></i> Update Rate</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

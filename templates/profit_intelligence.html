@@ -1,0 +1,107 @@
+{% extends "layout.html" %}
+
+{% block title %}Profit Intelligence - Avdhoot Enterprises{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-graph-up-arrow me-2 text-primary"></i> Profit Intelligence</h2>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-4">
+        <div class="card text-white bg-success shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-wallet2 me-2"></i>Total Expected Revenue</h5>
+                <h2 class="mb-0">₹{{ "{:,.2f}".format(total_revenue) }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white bg-danger shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-calculator me-2"></i>Total Expected Cost</h5>
+                <h2 class="mb-0">₹{{ "{:,.2f}".format(total_cost) }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-white {% if total_profit >= 0 %}bg-primary{% else %}bg-warning text-dark{% endif %} shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title"><i class="bi bi-piggy-bank me-2"></i>Total Expected Profit</h5>
+                <h2 class="mb-0">₹{{ "{:,.2f}".format(total_profit) }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-table me-2 text-warning"></i> Profit by Uploaded Order (Company Sheets)</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>Part Code</th>
+                        <th>Fitting Type</th>
+                        <th>Operation Type</th>
+                        <th>Qty</th>
+                        <th>Selling Rate</th>
+                        <th>Production Rate</th>
+                        <th>Profit/Pc</th>
+                        <th>Total Profit</th>
+                        <th>Confidence (S | P)</th>
+                        <th>Source File</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in results %}
+                    <tr>
+                        <td class="fw-bold">{{ item.part_code }}</td>
+                        <td>{{ item.fitting_type or '-' }}</td>
+                        <td>{{ item.operation_type or '-' }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td class="text-success fw-bold">₹{{ "%.2f"|format(item.selling_rate) }}</td>
+                        <td class="text-danger fw-bold">₹{{ "%.2f"|format(item.production_rate) }}</td>
+                        <td class="{% if item.profit_per_piece < 0 %}text-danger{% else %}text-success{% endif %} fw-bold">
+                            ₹{{ "%.2f"|format(item.profit_per_piece) }}
+                        </td>
+                        <td class="{% if item.total_profit < 0 %}text-danger{% else %}text-primary{% endif %} fw-bold">
+                            ₹{{ "%.2f"|format(item.total_profit) }}
+                        </td>
+                        <td>
+                            <!-- Selling Confidence -->
+                            {% if item.selling_match_confidence == 'High' %}
+                            <span class="badge bg-success" title="Selling: High">H</span>
+                            {% elif item.selling_match_confidence == 'Medium' %}
+                            <span class="badge bg-warning text-dark" title="Selling: Medium">M</span>
+                            {% else %}
+                            <span class="badge bg-danger" title="Selling: Low/None">L</span>
+                            {% endif %}
+                            |
+                            <!-- Production Confidence -->
+                            {% if item.production_match_confidence == 'High' %}
+                            <span class="badge bg-success" title="Production: High">H</span>
+                            {% elif item.production_match_confidence == 'Medium' %}
+                            <span class="badge bg-warning text-dark" title="Production: Medium">M</span>
+                            {% else %}
+                            <span class="badge bg-danger" title="Production: Low/None">L</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-muted">{{ item.source_file or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="10" class="text-center py-4 text-muted">
+                            <i class="bi bi-info-circle fs-4 d-block mb-2"></i>
+                            No company sheets uploaded yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

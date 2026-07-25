@@ -20,6 +20,13 @@
                     <div>{{ error }}</div>
                 </div>
                 {% endif %}
+                
+                {% if rollback_status == 'success' %}
+                <div class="alert alert-warning d-flex align-items-center" role="alert">
+                    <i class="bi bi-arrow-counterclockwise me-2"></i>
+                    <div>The latest upload was successfully rolled back and the Rate Intelligence was regenerated.</div>
+                </div>
+                {% endif %}
 
                 {% if stats %}
                 <div class="alert alert-success border-success" role="alert">
@@ -34,6 +41,16 @@
                     <p class="mb-0 small text-muted">
                         All imported records are now saved directly in the main PostgreSQL database and are fully searchable.
                     </p>
+                    {% if stats.uploaded_file_id %}
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-end">
+                        <form action="/admin/import/rollback/{{ stats.uploaded_file_id }}" method="POST" onsubmit="return confirm('Are you sure you want to rollback this upload? This will delete the uploaded records and regenerate Rate Intelligence.');">
+                            <button type="submit" class="btn btn-warning btn-sm fw-bold">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i> Rollback this Upload
+                            </button>
+                        </form>
+                    </div>
+                    {% endif %}
                 </div>
                 {% endif %}
 

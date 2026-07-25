@@ -1,0 +1,148 @@
+{% extends "layout.html" %}
+
+{% block title %}Rate Intelligence - Avdhoot Enterprises{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-lightbulb-fill me-2 text-warning"></i> Rate Intelligence Dashboard</h2>
+    <div>
+        <button type="button" class="btn btn-danger me-2" data-bs-toggle="modal" data-bs-target="#clearAllModal">
+            <i class="bi bi-trash me-1"></i> Clear All
+        </button>
+        <a href="/rate-master/add" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Add New Rate</a>
+        <a href="/rate-master/import" class="btn btn-outline-secondary"><i class="bi bi-upload me-1"></i> Import</a>
+    </div>
+</div>
+
+<!-- Clear All Modal -->
+<div class="modal fade" id="clearAllModal" tabindex="-1" aria-labelledby="clearAllModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="clearAllModalLabel"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Clear All</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete <strong>ALL</strong> rate master records? This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form action="/rate-master/clear-all" method="POST" class="m-0">
+                    <button type="submit" class="btn btn-danger">Yes, Delete All</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card mb-4">
+    <div class="card-header bg-dark text-white">
+        <i class="bi bi-funnel-fill me-1 text-warning"></i> Search Rates
+    </div>
+    <div class="card-body bg-light">
+        <form method="GET" action="/rate-master" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Part Code</label>
+                <input type="text" class="form-control" name="part_code" value="{{ part_code }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">PPS Number</label>
+                <input type="text" class="form-control" name="pps_no" value="{{ pps_no }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Fitting Type</label>
+                <input type="text" class="form-control" name="fitting_type" value="{{ fitting_type }}" list="fittingTypes">
+                <datalist id="fittingTypes">
+                    {% for t in unique_types %}
+                    <option value="{{ t }}">
+                    {% endfor %}
+                </datalist>
+            </div>
+            <div class="col-md-3 d-flex align-items-end">
+                <button type="submit" class="btn btn-primary w-100"><i class="bi bi-search me-1"></i> Search</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover mb-0 align-middle">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Part Code</th>
+                        <th>Fitting Type</th>
+                        <th>OD1</th>
+                        <th>OD2</th>
+                        <th>Process</th>
+                        <th>Selling Rate</th>
+                        <th>Prod Rate</th>
+                        <th>Profit/Pc</th>
+                        <th>Last Used</th>
+                        <th>Confidence</th>
+                        <th>Source Recs</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in records %}
+                    <tr>
+                        <td>{{ r.id }}</td>
+                        <td class="fw-bold">{{ r.part_code }}</td>
+                        <td>{{ r.fitting_type or '-' }}</td>
+                        <td>{{ r.od_01 or '-' }}</td>
+                        <td>{{ r.od_02 or '-' }}</td>
+                        <td>{{ r.process_name or '-' }}</td>
+                        <td class="text-success fw-bold">₹{{ "%.2f"|format(r.selling_rate) }}</td>
+                        <td class="text-danger fw-bold">₹{{ "%.2f"|format(r.production_rate) }}</td>
+                        <td class="{% if r.selling_rate - r.production_rate < 0 %}text-danger{% else %}text-success{% endif %} fw-bold">
+                            ₹{{ "%.2f"|format(r.selling_rate - r.production_rate) }}
+                        </td>
+                        <td>{{ r.effective_date or '-' }}</td>
+                        <td>
+                            {% if r.confidence_score == 'High' %}
+                            <span class="badge bg-success">High</span>
+                            {% elif r.confidence_score == 'Medium' %}
+                            <span class="badge bg-warning text-dark">Medium</span>
+                            {% else %}
+                            <span class="badge bg-danger">Low</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group">
+                            {% if r.source_production_record_id %}
+                                <a href="/records/{{ r.source_production_record_id }}" class="btn btn-sm btn-outline-primary" title="View Production Record">P</a>
+                            {% endif %}
+                            {% if r.source_dpr_record_id %}
+                                <a href="/dpr/records/{{ r.source_dpr_record_id }}" class="btn btn-sm btn-outline-info" title="View DPR Record">D</a>
+                            {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            {% if r.status == 'Active' %}
+                            <span class="badge bg-success">Active</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ r.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            <a href="/rate-master/edit/{{ r.id }}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i></a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="13" class="text-center py-4 text-muted">
+                            <i class="bi bi-info-circle fs-4 d-block mb-2"></i>
+                            No rate records found matching your criteria.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

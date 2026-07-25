@@ -1,6 +1,7 @@
 from database import engine, Base, SessionLocal
 from import_excel import import_records_from_excel
 from models import Record, User
+import models_new
 import bcrypt
 
 def test():

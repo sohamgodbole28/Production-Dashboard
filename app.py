@@ -14,8 +14,10 @@ from sqlalchemy import extract
 from starlette.middleware.sessions import SessionMiddleware
 from database import engine, Base, SessionLocal, get_db
 from models import User, Record, DPRRecord, UploadedFile
+from models_new import SellingRateMaster, ProductionRateMaster, CompanySheetRecord, RateValidationMismatch, ManualReviewTask, SystemSettings
 import hashlib
 from import_excel import import_records_from_excel, import_dpr_records_from_excel, clean_fitting_type, clean_part_code, clean_pps_number, to_float, parse_date
+from services.normalization import normalize_operation_type
 STATS_FILE = 'import_stats.json'
 
 @asynccontextmanager
@@ -48,6 +50,17 @@ async def lifespan(app: FastAPI):
         db.close()
     yield
 app = FastAPI(lifespan=lifespan)
+
+from routers import selling_rate_master, production_rate_master, company_sheet, rate_validation, manual_review, profit_intelligence, exception_dashboard, settings
+app.include_router(selling_rate_master.router)
+app.include_router(production_rate_master.router)
+app.include_router(company_sheet.router)
+app.include_router(rate_validation.router)
+app.include_router(manual_review.router)
+app.include_router(profit_intelligence.router)
+app.include_router(exception_dashboard.router)
+app.include_router(settings.router)
+
 os.makedirs('static', exist_ok=True)
 os.makedirs('templates', exist_ok=True)
 os.makedirs('uploads', exist_ok=True)
@@ -201,7 +214,8 @@ def admin_add_post(request: Request, date_val: str=Form(...), shift_val: int=For
     load_amount = no_of_loads * 62.5
     total_amount = amount + load_amount
     extra_rate_parsed = to_float(extra_rate, None)
-    new_record = Record(date=parsed_date, shift=shift_val, fitting_type=fitting_type, pps_no=pps_no, part_code=part_code, od_01=to_float(od_01, None), od_02=to_float(od_02, None), noms=noms.strip() or None, produce_qty=produce_qty, ok_qty=ok_qty, rej_qty=rej_qty, grit=grit.strip() or None, machine_method=machine_method.strip() or None, operator_name=operator_name.strip() or None, remarks=remarks.strip() or None, rate=rate, amount=amount, no_of_loads=no_of_loads, load_amount=load_amount, total_amount=total_amount, extra_rate=extra_rate_parsed)
+    operation_type = normalize_operation_type(machine_method)
+    new_record = Record(date=parsed_date, shift=shift_val, fitting_type=fitting_type, pps_no=pps_no, part_code=part_code, od_01=to_float(od_01, None), od_02=to_float(od_02, None), noms=noms.strip() or None, produce_qty=produce_qty, ok_qty=ok_qty, rej_qty=rej_qty, grit=grit.strip() or None, machine_method=machine_method.strip() or None, operator_name=operator_name.strip() or None, remarks=remarks.strip() or None, operation_type=operation_type, rate=rate, amount=amount, no_of_loads=no_of_loads, load_amount=load_amount, total_amount=total_amount, extra_rate=extra_rate_parsed)
     db.add(new_record)
     db.commit()
     return RedirectResponse('/admin', status_code=303)
@@ -256,6 +270,7 @@ def admin_edit_post(request: Request, record_id: int, date_val: str=Form(...), s
     record.machine_method = machine_method.strip() or None
     record.operator_name = operator_name.strip() or None
     record.remarks = remarks.strip() or None
+    record.operation_type = normalize_operation_type(machine_method)
     record.rate = rate
     record.amount = amount
     record.no_of_loads = no_of_loads
@@ -265,6 +280,19 @@ def admin_edit_post(request: Request, record_id: int, date_val: str=Form(...), s
     db.commit()
     return RedirectResponse('/admin', status_code=303)
 
+def cleanup_orphaned_files(db: Session):
+    try:
+        from models import UploadedFile, Record, DPRRecord
+        orphans = db.query(UploadedFile).filter(
+            ~UploadedFile.id.in_(db.query(Record.uploaded_file_id).filter(Record.uploaded_file_id.isnot(None))),
+            ~UploadedFile.id.in_(db.query(DPRRecord.uploaded_file_id).filter(DPRRecord.uploaded_file_id.isnot(None)))
+        ).all()
+        for orphan in orphans:
+            db.delete(orphan)
+        db.commit()
+    except Exception as e:
+        print("Error cleaning up orphaned files:", e)
+
 @app.post('/admin/delete/{record_id}')
 def admin_delete_post(request: Request, record_id: int, db: Session=Depends(get_db)):
     username = get_current_username(request)
@@ -273,8 +301,12 @@ def admin_delete_post(request: Request, record_id: int, db: Session=Depends(get_
     record = db.query(Record).filter(Record.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail='Record not found')
+    db.query(SellingRateMaster).filter(SellingRateMaster.source_record_id == record_id).update({"source_record_id": None})
     db.delete(record)
     db.commit()
+    from services.rate_generator import generate_rate_intelligence
+    generate_rate_intelligence(db)
+    cleanup_orphaned_files(db)
     return RedirectResponse('/admin', status_code=303)
 
 @app.post('/admin/delete-all')
@@ -297,10 +329,15 @@ def admin_delete_all(request: Request, fitting_types: list[str] | None = Query(N
         query = query.filter(extract('month', Record.date) == f_month)
     if f_year:
         query = query.filter(extract('year', Record.date) == f_year)
+    record_ids = query.with_entities(Record.id)
+    db.query(SellingRateMaster).filter(SellingRateMaster.source_record_id.in_(record_ids)).update({"source_record_id": None}, synchronize_session=False)
     deleted_count = query.delete(synchronize_session=False)
     db.commit()
     if os.path.exists(STATS_FILE):
         os.remove(STATS_FILE)
+    from services.rate_generator import generate_rate_intelligence
+    generate_rate_intelligence(db)
+    cleanup_orphaned_files(db)
     return RedirectResponse('/admin?deleted_all=' + str(deleted_count), status_code=303)
 
 @app.get('/admin/import', response_class=HTMLResponse)
@@ -308,7 +345,18 @@ def admin_import_get(request: Request):
     username = get_current_username(request)
     if not username:
         return RedirectResponse('/login', status_code=303)
-    return templates.TemplateResponse(request=request, name='import_excel.html', context={'request': request, 'username': username, 'must_change_password': request.state.must_change_password, 'stats': None, 'error': None})
+        
+    rollback_status = request.query_params.get("rollback")
+    error = request.query_params.get("error")
+    
+    return templates.TemplateResponse(request=request, name='import_excel.html', context={
+        'request': request, 
+        'username': username, 
+        'must_change_password': request.state.must_change_password, 
+        'stats': None, 
+        'error': error,
+        'rollback_status': rollback_status
+    })
 
 @app.post('/admin/import', response_class=HTMLResponse)
 async def admin_import_post(request: Request, file: UploadFile=File(...), file_type: str=Form("standard"), db: Session=Depends(get_db)):
@@ -335,14 +383,19 @@ async def admin_import_post(request: Request, file: UploadFile=File(...), file_t
                 os.remove(temp_path)
             return templates.TemplateResponse(request=request, name='import_excel.html', context={'request': request, 'username': username, 'must_change_password': request.state.must_change_password, 'stats': None, 'error': f'This exact file ({existing_file.filename}) has already been uploaded.'})
 
-        if file_type == "dpr":
-            stats = import_dpr_records_from_excel(db, temp_path)
-        else:
-            stats = import_records_from_excel(db, temp_path)
-        
         new_upload = UploadedFile(filename=file.filename, file_hash=file_hash)
         db.add(new_upload)
         db.commit()
+        
+        if file_type == "dpr":
+            stats = import_dpr_records_from_excel(db, temp_path, new_upload.id)
+        else:
+            stats = import_records_from_excel(db, temp_path, new_upload.id)
+            
+        stats["uploaded_file_id"] = new_upload.id
+            
+        from services.rate_generator import generate_rate_intelligence
+        generate_rate_intelligence(db)
         
         if os.path.exists(temp_path):
             os.remove(temp_path)
@@ -351,6 +404,30 @@ async def admin_import_post(request: Request, file: UploadFile=File(...), file_t
         if os.path.exists(temp_path):
             os.remove(temp_path)
         return templates.TemplateResponse(request=request, name='import_excel.html', context={'request': request, 'username': username, 'must_change_password': request.state.must_change_password, 'stats': None, 'error': f'Failed to import Excel: {str(e)}'})
+
+@app.post('/admin/import/rollback/{file_id}')
+def admin_import_rollback(request: Request, file_id: int, db: Session=Depends(get_db)):
+    username = get_current_username(request)
+    if not username:
+        return RedirectResponse('/login', status_code=303)
+        
+    uploaded_file = db.query(UploadedFile).filter(UploadedFile.id == file_id).first()
+    if not uploaded_file:
+        return RedirectResponse('/admin/import?error=File+not+found', status_code=303)
+        
+    # Deleting the uploaded file will cascade delete records and dpr_records due to ON DELETE CASCADE
+    # Wait, SQLAlchemy models have `ondelete="CASCADE"` configured now, but the actual tables were created without cascade.
+    # Better to manually delete records to be safe.
+    db.query(Record).filter(Record.uploaded_file_id == file_id).delete(synchronize_session=False)
+    db.query(DPRRecord).filter(DPRRecord.uploaded_file_id == file_id).delete(synchronize_session=False)
+    db.delete(uploaded_file)
+    db.commit()
+    
+    # Regenerate Rate Intelligence
+    from services.rate_generator import generate_rate_intelligence
+    generate_rate_intelligence(db)
+    
+    return RedirectResponse('/admin/import?rollback=success', status_code=303)
 
 @app.post('/admin/change-password')
 def admin_change_password(request: Request, current_password: str=Form(...), new_password: str=Form(...), db: Session=Depends(get_db)):
@@ -479,8 +556,12 @@ def admin_dpr_delete_post(request: Request, record_id: int, db: Session=Depends(
     record = db.query(DPRRecord).filter(DPRRecord.id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail='Record not found')
+    db.query(ProductionRateMaster).filter(ProductionRateMaster.source_record_id == record_id).update({"source_record_id": None})
     db.delete(record)
     db.commit()
+    from services.rate_generator import generate_rate_intelligence
+    generate_rate_intelligence(db)
+    cleanup_orphaned_files(db)
     return RedirectResponse('/admin/dpr', status_code=303)
 
 @app.post('/admin/dpr/delete-all')
@@ -503,8 +584,13 @@ def admin_dpr_delete_all(request: Request, fitting_types: list[str] | None = Que
         query = query.filter(extract('month', DPRRecord.date) == f_month)
     if f_year:
         query = query.filter(extract('year', DPRRecord.date) == f_year)
+    dpr_ids = query.with_entities(DPRRecord.id)
+    db.query(ProductionRateMaster).filter(ProductionRateMaster.source_record_id.in_(dpr_ids)).update({"source_record_id": None}, synchronize_session=False)
     deleted_count = query.delete(synchronize_session=False)
     db.commit()
+    from services.rate_generator import generate_rate_intelligence
+    generate_rate_intelligence(db)
+    cleanup_orphaned_files(db)
     return RedirectResponse('/admin/dpr?deleted_all=' + str(deleted_count), status_code=303)
 
 @app.get('/dpr/export')
@@ -564,7 +650,9 @@ def admin_dpr_add_post(request: Request, date_val: str=Form(...), shift_val: int
         if existing_duplicate:
             return templates.TemplateResponse(request=request, name='dpr_admin_add.html', context={'request': request, 'username': username, 'must_change_password': request.state.must_change_password, 'duplicate_warning': True, 'form_data': form_data, 'unique_types': unique_types})
     eff_parsed = to_float(efficiency, None)
-    new_record = DPRRecord(date=parsed_date, shift=shift_val, fitting_type=fitting_type, part_code=part_code, od_01=to_float(od_01, None), od_02=to_float(od_02, None), noms=noms.strip() or None, produce_qty=produce_qty, ok_qty=ok_qty, rej_qty=rej_qty, grit=grit.strip() or None, resource_code=resource_code.strip() or None, process_name=process_name.strip() or None, operator_name=operator_name.strip() or None, efficiency=eff_parsed, remarks=remarks.strip() or None, new_pc_rate=new_pc_rate, total_new_pc_rate=total_new_pc_rate, safety_ppe_cost_pc=safety_ppe_cost_pc, total_safety_ppe_cost_deduction=total_safety_ppe_cost_deduction, power_cut=power_cut, other_work=other_work)
+    op_str = process_name if process_name else (resource_code if resource_code else operator_name)
+    operation_type = normalize_operation_type(op_str)
+    new_record = DPRRecord(date=parsed_date, shift=shift_val, fitting_type=fitting_type, part_code=part_code, od_01=to_float(od_01, None), od_02=to_float(od_02, None), noms=noms.strip() or None, produce_qty=produce_qty, ok_qty=ok_qty, rej_qty=rej_qty, grit=grit.strip() or None, resource_code=resource_code.strip() or None, process_name=process_name.strip() or None, operator_name=operator_name.strip() or None, operation_type=operation_type, efficiency=eff_parsed, remarks=remarks.strip() or None, new_pc_rate=new_pc_rate, total_new_pc_rate=total_new_pc_rate, safety_ppe_cost_pc=safety_ppe_cost_pc, total_safety_ppe_cost_deduction=total_safety_ppe_cost_deduction, power_cut=power_cut, other_work=other_work)
     db.add(new_record)
     db.commit()
     return RedirectResponse('/admin/dpr', status_code=303)
@@ -617,6 +705,8 @@ def admin_dpr_edit_post(request: Request, record_id: int, date_val: str=Form(...
     record.resource_code = resource_code.strip() or None
     record.process_name = process_name.strip() or None
     record.operator_name = operator_name.strip() or None
+    op_str = process_name if process_name else (resource_code if resource_code else operator_name)
+    record.operation_type = normalize_operation_type(op_str)
     record.efficiency = to_float(efficiency, None)
     record.remarks = remarks.strip() or None
     record.new_pc_rate = new_pc_rate

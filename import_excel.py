@@ -36,15 +36,13 @@ def parse_date(date_val):
         except ValueError:
             return None
 
+from services.normalization import normalize_fitting_type, normalize_part_code, normalize_operation_type
+
 def clean_fitting_type(val):
-    if val is None:
-        return ""
-    return " ".join(str(val).strip().upper().split())
+    return normalize_fitting_type(val)
 
 def clean_part_code(val):
-    if val is None:
-        return ""
-    return str(val).strip().upper()
+    return normalize_part_code(val)
 
 def clean_pps_number(val):
     if val is None:
@@ -76,7 +74,7 @@ def to_int(val: Any, default: Any = 0) -> Any:
     except (ValueError, TypeError):
         return default
 
-def import_records_from_excel(db: Session, filepath: str) -> dict:
+def import_records_from_excel(db: Session, filepath: str, uploaded_file_id: int = None) -> dict:
     if not os.path.exists(filepath):
         return {"error": f"File not found at: {filepath}"}
         
@@ -143,6 +141,8 @@ def import_records_from_excel(db: Session, filepath: str) -> dict:
             operator_name = str(operator_cell).strip() if operator_cell is not None else None
             remarks = str(remarks_cell).strip() if remarks_cell is not None else None
             
+            operation_type = normalize_operation_type(machine_method)
+            
             rate = to_float(rate_cell)
             no_of_loads = to_float(loads_cell)
             extra_rate = to_float(extra_rate_cell, None)
@@ -170,12 +170,14 @@ def import_records_from_excel(db: Session, filepath: str) -> dict:
                 machine_method=machine_method,
                 operator_name=operator_name,
                 remarks=remarks,
+                operation_type=operation_type,
                 rate=rate,
                 amount=amount,
                 no_of_loads=no_of_loads,
                 load_amount=load_amount,
                 total_amount=total_amount,
-                extra_rate=extra_rate
+                extra_rate=extra_rate,
+                uploaded_file_id=uploaded_file_id
             )
             records_to_insert.append(record_obj)
             imported += 1
@@ -193,7 +195,7 @@ def import_records_from_excel(db: Session, filepath: str) -> dict:
         db.rollback()
         raise e
 
-def import_dpr_records_from_excel(db: Session, filepath: str) -> dict:
+def import_dpr_records_from_excel(db: Session, filepath: str, uploaded_file_id: int = None) -> dict:
     from models import DPRRecord
     if not os.path.exists(filepath):
         return {"error": f"File not found at: {filepath}"}
@@ -264,6 +266,10 @@ def import_dpr_records_from_excel(db: Session, filepath: str) -> dict:
             efficiency = to_float(eff_cell, None)
             remarks = str(remarks_cell).strip() if remarks_cell is not None else None
             
+            # Combine or select process for operation type
+            op_str = process_name if process_name else (resource_code if resource_code else operator_name)
+            operation_type = normalize_operation_type(op_str)
+            
             new_pc_rate = to_float(new_pc_rate_cell)
             total_new_pc_rate = to_float(total_new_pc_rate_cell)
             safety_ppe_cost_pc = to_float(safety_ppe_cell)
@@ -289,12 +295,14 @@ def import_dpr_records_from_excel(db: Session, filepath: str) -> dict:
                 operator_name=operator_name,
                 efficiency=efficiency,
                 remarks=remarks,
+                operation_type=operation_type,
                 new_pc_rate=new_pc_rate,
                 total_new_pc_rate=total_new_pc_rate,
                 safety_ppe_cost_pc=safety_ppe_cost_pc,
                 total_safety_ppe_cost_deduction=total_safety_ppe_cost_deduction,
                 power_cut=power_cut,
-                other_work=other_work
+                other_work=other_work,
+                uploaded_file_id=uploaded_file_id
             )
             records_to_insert.append(record_obj)
             imported += 1

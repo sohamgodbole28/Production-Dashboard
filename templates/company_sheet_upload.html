@@ -1,0 +1,102 @@
+{% extends "layout.html" %}
+
+{% block title %}Upload Company Sheet - Rate Master{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center mb-4">
+    <h2><i class="bi bi-cloud-upload-fill me-2 text-primary"></i> Upload Company Sheet</h2>
+</div>
+
+{% if error %}
+<div class="alert alert-danger alert-dismissible fade show" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ error }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+{% if stats %}
+<div class="card border-success mb-4 shadow-sm">
+    <div class="card-header bg-success text-white fw-bold">
+        <i class="bi bi-check-circle-fill me-1"></i> Upload Successful
+    </div>
+    <div class="card-body bg-light">
+        <div class="row text-center g-3">
+            <div class="col-md-3">
+                <div class="p-3 bg-white border rounded shadow-sm">
+                    <h3 class="text-primary fw-bold mb-1">{{ stats.processed }}</h3>
+                    <div class="text-muted small fw-bold text-uppercase">Rows Processed</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3 bg-white border rounded shadow-sm">
+                    <h3 class="text-success fw-bold mb-1">{{ stats.mapped }}</h3>
+                    <div class="text-muted small fw-bold text-uppercase">Successfully Mapped</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3 bg-white border rounded shadow-sm">
+                    <h3 class="text-danger fw-bold mb-1">{{ stats.missing }}</h3>
+                    <div class="text-muted small fw-bold text-uppercase">Missing Rates</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="p-3 bg-white border rounded shadow-sm">
+                    <h3 class="text-warning fw-bold mb-1">{{ stats.review }}</h3>
+                    <div class="text-muted small fw-bold text-uppercase">Require Review</div>
+                </div>
+            </div>
+        </div>
+        <div class="mt-4 d-flex gap-2 justify-content-center">
+            {% if stats.missing > 0 or stats.review > 0 %}
+            <a href="/manual-review" class="btn btn-warning fw-bold px-4"><i class="bi bi-list-check me-1"></i> Go to Manual Review Queue</a>
+            {% endif %}
+            <a href="/rate-validation" class="btn btn-outline-primary fw-bold px-4"><i class="bi bi-shield-check me-1"></i> View Validation Dashboard</a>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-dark text-white fw-bold">
+                <i class="bi bi-file-earmark-excel me-1 text-success"></i> Upload Excel File
+            </div>
+            <div class="card-body p-4 bg-light">
+                <form action="/upload-company-sheet" method="POST" enctype="multipart/form-data" class="text-center" id="uploadForm">
+                    <div class="mb-4">
+                        <label for="file" class="form-label fw-bold">Select Company Sheet (.xlsx, .xls)</label>
+                        <input class="form-control form-control-lg" type="file" id="file" name="file" accept=".xlsx, .xls" required>
+                    </div>
+                    
+                    <div class="alert alert-info text-start small mb-4">
+                        <strong><i class="bi bi-info-circle me-1"></i> Note:</strong>
+                        The uploaded sheet will be automatically mapped against the <strong>Rate Master</strong>. 
+                        Columns expected: <code>Date</code>, <code>PPS Number</code>, <code>Part Code</code>, <code>Fitting Type</code>, <code>OD1</code>, <code>OD2</code>, <code>Quantity</code>.
+                    </div>
+                    
+                    <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm" id="uploadBtn">
+                        <i class="bi bi-cloud-arrow-up me-1"></i> Upload and Process
+                    </button>
+                    
+                    <div class="d-none mt-3" id="loadingSpinner">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <div class="mt-2 text-primary fw-bold">Processing Sheet... Please wait...</div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('uploadForm').addEventListener('submit', function() {
+        document.getElementById('uploadBtn').classList.add('d-none');
+        document.getElementById('loadingSpinner').classList.remove('d-none');
+    });
+</script>
+{% endblock %}

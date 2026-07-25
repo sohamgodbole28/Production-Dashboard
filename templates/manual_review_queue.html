@@ -1,0 +1,97 @@
+{% extends "layout.html" %}
+
+{% block title %}Manual Review Queue - Rate Master{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-list-check me-2 text-primary"></i> Manual Review Queue</h2>
+    {% if task_data %}
+    <form action="/manual-review/clear-all" method="POST" onsubmit="return confirm('Are you sure you want to clear the entire queue?');">
+        <button type="submit" class="btn btn-outline-danger fw-bold"><i class="bi bi-trash me-1"></i> Clear Queue</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="alert alert-info">
+    <i class="bi bi-info-circle-fill me-2"></i> This queue contains uploaded records that could not be confidently matched with the Rate Master. Please review the suggested candidates or take manual action.
+</div>
+
+<div class="row g-4">
+    {% for item in task_data %}
+    <div class="col-md-12">
+        <div class="card shadow-sm border-{{ 'warning' if item.task.selling_confidence_score == 'Low' or item.task.production_confidence_score == 'Low' else 'danger' }}">
+            <div class="card-header bg-{{ 'warning' if item.task.selling_confidence_score == 'Low' or item.task.production_confidence_score == 'Low' else 'danger' }} text-{{ 'dark' if item.task.selling_confidence_score == 'Low' or item.task.production_confidence_score == 'Low' else 'white' }} fw-bold d-flex justify-content-between align-items-center">
+                <span>Task #{{ item.task.id }} - {{ item.task.issue_type }}</span>
+                <span class="badge bg-light text-dark">Uploaded: {{ item.record.date or 'Unknown Date' }}</span>
+            </div>
+            <div class="card-body bg-light">
+                <div class="row">
+                    <!-- Uploaded Record -->
+                    <div class="col-md-4">
+                        <h6 class="text-muted text-uppercase fw-bold border-bottom pb-2 mb-3">Uploaded Record Data</h6>
+                        <table class="table table-sm table-borderless">
+                            <tr><td class="text-muted fw-bold" width="40%">Part Code</td><td class="fw-bold">{{ item.record.part_code or '-' }}</td></tr>
+                            <tr><td class="text-muted fw-bold">PPS No</td><td>{{ item.record.pps_no or '-' }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Fitting Type</td><td>{{ item.record.fitting_type or '-' }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Op Type</td><td>{{ item.record.operation_type or '-' }}</td></tr>
+                            <tr><td class="text-muted fw-bold">OD1 / OD2</td><td>{{ item.record.od_01 or '-' }} / {{ item.record.od_02 or '-' }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Quantity</td><td>{{ item.record.quantity }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Source File</td><td><span class="badge bg-secondary">{{ item.record.source_file }}</span></td></tr>
+                        </table>
+                    </div>
+                    
+                    <!-- Suggested Candidate Selling -->
+                    <div class="col-md-3 border-start">
+                        <h6 class="text-success text-uppercase fw-bold border-bottom pb-2 mb-3">Selling Match</h6>
+                        {% if item.cand_selling %}
+                        <table class="table table-sm table-borderless">
+                            <tr><td class="text-muted fw-bold" width="40%">Part Code</td><td class="text-success fw-bold">{{ item.cand_selling.part_code }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Selling Rate</td><td class="text-success fw-bold">₹{{ "%.2f"|format(item.cand_selling.selling_rate) }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Confidence</td><td><span class="badge bg-secondary">{{ item.task.selling_confidence_score }}</span></td></tr>
+                        </table>
+                        {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-search fs-4 d-block mb-2"></i>
+                            No Selling Match
+                        </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- Suggested Candidate Production -->
+                    <div class="col-md-3 border-start">
+                        <h6 class="text-danger text-uppercase fw-bold border-bottom pb-2 mb-3">Production Match</h6>
+                        {% if item.cand_production %}
+                        <table class="table table-sm table-borderless">
+                            <tr><td class="text-muted fw-bold" width="40%">Part Code</td><td class="text-danger fw-bold">{{ item.cand_production.part_code }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Prod Rate</td><td class="text-danger fw-bold">₹{{ "%.2f"|format(item.cand_production.production_rate) }}</td></tr>
+                            <tr><td class="text-muted fw-bold">Confidence</td><td><span class="badge bg-secondary">{{ item.task.production_confidence_score }}</span></td></tr>
+                        </table>
+                        {% else %}
+                        <div class="text-center py-4 text-muted">
+                            <i class="bi bi-search fs-4 d-block mb-2"></i>
+                            No Production Match
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <!-- Actions -->
+                    <div class="col-md-2 border-start d-flex flex-column justify-content-center gap-2">
+                        {% if item.cand_selling or item.cand_production %}
+                        <form action="/manual-review/approve/{{ item.task.id }}" method="POST">
+                            <button type="submit" class="btn btn-success w-100 fw-bold shadow-sm mb-2"><i class="bi bi-check-circle me-1"></i> Approve Match</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12 text-center py-5">
+        <i class="bi bi-check-circle text-success" style="font-size: 4rem;"></i>
+        <h3 class="mt-3 text-muted">Queue is Empty</h3>
+        <p class="text-muted">All uploaded records have been confidently matched!</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends "layout.html" %}
+
+{% block title %}Exception Dashboard - Rate Master{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-exclamation-octagon text-danger me-2"></i> Exception Dashboard</h2>
+    {% if missing_data or critical_mismatches %}
+    <form action="/exception-dashboard/clear-all" method="POST" onsubmit="return confirm('Are you sure you want to clear ALL exceptions? This will also clear the manual review queue.');">
+        <button type="submit" class="btn btn-outline-danger fw-bold"><i class="bi bi-trash me-1"></i> Clear All</button>
+    </form>
+    {% endif %}
+</div>
+
+<div class="alert alert-danger shadow-sm border-0 border-start border-danger border-4">
+    <i class="bi bi-shield-exclamation me-2 fs-5"></i> <strong>Critical Action Required:</strong> The following items require immediate management review to ensure accurate profitability tracking.
+</div>
+
+<div class="row g-4 mt-2">
+    <!-- Missing Rates (Unmatched) -->
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-warning">
+            <div class="card-header bg-warning text-dark fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-question-circle me-1"></i> Missing Rate Master Entries</span>
+                <span class="badge bg-dark">{{ missing_data|length }} Issues</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-hover table-sm mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>Part Code</th>
+                                <th>PPS No</th>
+                                <th>Confidence</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in missing_data %}
+                            <tr>
+                                <td class="fw-bold">{{ item.record.part_code }}</td>
+                                <td>{{ item.record.pps_no }}</td>
+                                <td>
+                                    <!-- Selling Confidence -->
+                                    {% if item.task.selling_confidence_score == 'Medium' %}
+                                    <span class="badge bg-warning text-dark" title="Selling">M</span>
+                                    {% elif item.task.selling_confidence_score == 'Low' %}
+                                    <span class="badge bg-danger" title="Selling">L</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary" title="Selling">None</span>
+                                    {% endif %}
+                                    |
+                                    <!-- Production Confidence -->
+                                    {% if item.task.production_confidence_score == 'Medium' %}
+                                    <span class="badge bg-warning text-dark" title="Production">M</span>
+                                    {% elif item.task.production_confidence_score == 'Low' %}
+                                    <span class="badge bg-danger" title="Production">L</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary" title="Production">None</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="/manual-review" class="btn btn-sm btn-outline-primary py-0">Review</a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" class="text-center py-4 text-muted"><i class="bi bi-check-circle text-success fs-3 d-block mb-1"></i> No missing rates found.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% if missing_data|length > 0 %}
+            <div class="card-footer bg-white text-center">
+                <a href="/manual-review" class="btn btn-sm btn-warning w-100 fw-bold">View in Manual Review Queue</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Critical Mismatches -->
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-danger">
+            <div class="card-header bg-danger text-white fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-shield-x me-1"></i> Critical Rate Mismatches (> 5%)</span>
+                <span class="badge bg-light text-danger">{{ critical_mismatches|length }} Issues</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-hover table-sm mb-0">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>Part Code</th>
+                                <th>Expected</th>
+                                <th>Uploaded</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for m in critical_mismatches %}
+                            <tr>
+                                <td class="fw-bold">{{ m.part_code }}</td>
+                                <td class="text-success fw-bold">₹{{ "%.2f"|format(m.expected_rate) }}</td>
+                                <td class="text-danger fw-bold">₹{{ "%.2f"|format(m.uploaded_rate) }}</td>
+                                <td>
+                                    <form action="/rate-validation/resolve/{{ m.id }}" method="POST" class="d-inline">
+                                        <button type="submit" class="btn btn-sm btn-outline-success py-0"><i class="bi bi-check2"></i> Resolve</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" class="text-center py-4 text-muted"><i class="bi bi-shield-check text-success fs-3 d-block mb-1"></i> No critical mismatches found.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% if critical_mismatches|length > 0 %}
+            <div class="card-footer bg-white text-center">
+                <a href="/rate-validation?status_filter=Critical" class="btn btn-sm btn-danger w-100 fw-bold">View Validation Dashboard</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

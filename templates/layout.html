@@ -26,104 +26,109 @@
             }
         })();
     </script>
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-        <div class="container-fluid px-4">
-            <a class="navbar-brand d-flex align-items-center" href="/">
-                <i class="bi bi-gear-fill me-2 text-secondary"></i>
-                <span>Avdhoot Enterprises</span>
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle {% if request.url.path == '/' or request.url.path == '/dpr' %}active{% endif %}"
-                            href="#" id="searchDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-search me-1"></i> Search Records
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="searchDropdown">
-                            <li><a class="dropdown-item {% if request.url.path == '/' %}active{% endif %}"
-                                    href="/">Standard Records</a></li>
-                            <li><a class="dropdown-item {% if request.url.path == '/dpr' %}active{% endif %}"
-                                    href="/dpr">DPR Records</a></li>
-                        </ul>
-                    </li>
-                    {% if request.session.get('username') == 'admin' %}
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.url.path == '/analytics' %}active{% endif %}"
-                            href="/analytics">
-                            <i class="bi bi-bar-chart-line-fill me-1"></i> Analytics
-                        </a>
-                    </li>
-                    {% endif %}
-                    {% if request.session.get('username') %}
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle {% if request.url.path == '/admin' or request.url.path == '/admin/dpr' %}active{% endif %}"
-                            href="#" id="adminDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <i class="bi bi-database-fill-gear me-1"></i> Admin Panel
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-dark" aria-labelledby="adminDropdown">
-                            <li><a class="dropdown-item {% if request.url.path == '/admin' %}active{% endif %}"
-                                    href="/admin">Standard Records</a></li>
-                            <li><a class="dropdown-item {% if request.url.path == '/admin/dpr' %}active{% endif %}"
-                                    href="/admin/dpr">DPR Records</a></li>
-                            <li><hr class="dropdown-divider"></li>
-                            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#changePasswordGlobalModal"><i class="bi bi-key-fill me-1"></i> Change Password</a></li>
-                        </ul>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.url.path == '/admin/import' %}active{% endif %}"
-                            href="/admin/import">
-                            <i class="bi bi-file-earmark-excel-fill me-1"></i> Import Excel
-                        </a>
-                    </li>
-                    {% endif %}
-                </ul>
-                <!-- Dark Mode Toggle Switch -->
-                <div class="form-check form-switch text-light me-4 mb-0 d-flex align-items-center">
-                    <input class="form-check-input me-2" type="checkbox" id="darkModeToggle" style="cursor: pointer;">
-                    <label class="form-check-label small user-select-none text-light" for="darkModeToggle"
-                        style="cursor: pointer;">
+    
+    <div class="d-flex" id="wrapper">
+        <!-- Sidebar -->
+        <div class="bg-dark text-white" id="sidebar-wrapper">
+            <div class="sidebar-heading d-flex align-items-center py-3 px-3 fs-5 fw-bold border-bottom border-secondary">
+                <i class="bi bi-gear-fill me-2 text-warning"></i>
+                Avdhoot Ent.
+            </div>
+            <div class="list-group list-group-flush mt-2">
+                <a href="/" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if request.url.path == '/' %}active-nav{% endif %}">
+                    <i class="bi bi-speedometer2 me-2"></i> Dashboard
+                </a>
+                <a href="/dpr" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if request.url.path == '/dpr' %}active-nav{% endif %}">
+                    <i class="bi bi-journal-text me-2"></i> Public DPR
+                </a>
+                
+                {% if request.session.get('username') %}
+                <h6 class="sidebar-heading px-3 mt-3 mb-1 text-muted text-uppercase" style="font-size: 0.75rem;">Data Management</h6>
+                <a href="/admin" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if request.url.path == '/admin' %}active-nav{% endif %}">
+                    <i class="bi bi-table me-2"></i> Production Records
+                </a>
+                <a href="/admin/dpr" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if request.url.path == '/admin/dpr' %}active-nav{% endif %}">
+                    <i class="bi bi-journal-check me-2"></i> Admin DPR Records
+                </a>
+                {% endif %}
+                <a href="/selling-rate-master" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/selling-rate-master' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-currency-rupee me-2"></i> Selling Rate Master
+                </a>
+                <a href="/production-rate-master" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/production-rate-master' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-gear-wide-connected me-2"></i> Production Rate Master
+                </a>
+                <a href="/upload-company-sheet" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/upload-company-sheet' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-cloud-upload me-2"></i> Upload Company Sheet
+                </a>
+
+                <h6 class="sidebar-heading px-3 mt-3 mb-1 text-muted text-uppercase" style="font-size: 0.75rem;">Monitoring & Review</h6>
+                <a href="/rate-validation" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/rate-validation' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-shield-check me-2"></i> Rate Validation
+                </a>
+                <a href="/manual-review" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/manual-review' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-list-check me-2"></i> Manual Review Queue
+                </a>
+                <a href="/exception-dashboard" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/exception-dashboard' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-exclamation-octagon me-2"></i> Exception Dashboard
+                </a>
+
+                <h6 class="sidebar-heading px-3 mt-3 mb-1 text-muted text-uppercase" style="font-size: 0.75rem;">Analysis</h6>
+                <a href="/profit-intelligence" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/profit-intelligence' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-graph-up-arrow me-2"></i> Profit Intelligence
+                </a>
+                {% if request.session.get('username') == 'admin' %}
+                <a href="/analytics" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if request.url.path == '/analytics' %}active-nav{% endif %}">
+                    <i class="bi bi-bar-chart-fill me-2"></i> Analytics
+                </a>
+                {% endif %}
+
+                <h6 class="sidebar-heading px-3 mt-3 mb-1 text-muted text-uppercase" style="font-size: 0.75rem;">System</h6>
+                <a href="/settings" class="list-group-item list-group-item-action bg-dark text-white border-0 {% if '/settings' in request.url.path %}active-nav{% endif %}">
+                    <i class="bi bi-gear me-2"></i> Settings
+                </a>
+            </div>
+            <div class="sidebar-footer mt-auto p-3 border-top border-secondary">
+                <div class="form-check form-switch mb-2">
+                    <input class="form-check-input" type="checkbox" id="darkModeToggle" style="cursor: pointer;">
+                    <label class="form-check-label small" for="darkModeToggle" style="cursor: pointer;">
                         <i class="bi bi-moon-stars-fill text-warning me-1"></i> Dark Mode
                     </label>
                 </div>
-
-                <div class="d-flex align-items-center">
-                    {% if request.session.get('username') %}
-                    <span class="text-light me-3">
-                        <i class="bi bi-person-fill me-1 text-secondary"></i> {{ request.session.get('username') }}
-                    </span>
-                    <a class="btn btn-outline-danger btn-sm" href="/logout">
-                        <i class="bi bi-box-arrow-right"></i> Logout
-                    </a>
-                    {% else %}
-                    <a class="btn btn-outline-light btn-sm" href="/login">
-                        <i class="bi bi-box-arrow-in-right"></i> Admin Login
-                    </a>
-                    {% endif %}
+                {% if request.session.get('username') %}
+                <div class="small mb-2 text-muted">
+                    <i class="bi bi-person-fill"></i> {{ request.session.get('username') }}
                 </div>
+                <a href="#" data-bs-toggle="modal" data-bs-target="#changePasswordGlobalModal" class="btn btn-sm btn-outline-secondary w-100 mb-2">Change Password</a>
+                <a class="btn btn-sm btn-outline-danger w-100" href="/logout"><i class="bi bi-box-arrow-right"></i> Logout</a>
+                {% else %}
+                <a class="btn btn-sm btn-outline-light w-100" href="/login"><i class="bi bi-box-arrow-in-right"></i> Login</a>
+                {% endif %}
             </div>
         </div>
-    </nav>
 
-    <!-- Main Container -->
-    <div class="container-fluid py-4 px-4">
-        <!-- First launch password change warning -->
-        {% if request.state.must_change_password and request.session.get('username') %}
-        <div class="password-warning-banner d-flex align-items-center justify-content-between">
-            <div>
-                <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                <strong>Security Alert:</strong> You are logged in with the default admin password. Please change it
-                immediately in the Admin Panel to secure the system.
+        <!-- Page Content -->
+        <div id="page-content-wrapper" class="w-100" style="overflow-y: auto; height: 100vh;">
+            <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom d-md-none p-2 shadow-sm">
+                <button class="btn btn-dark btn-sm" id="menu-toggle"><i class="bi bi-list"></i> Menu</button>
+                <span class="ms-3 fw-bold">Avdhoot Enterprises</span>
+            </nav>
+
+            <div class="container-fluid py-4 px-4">
+                <!-- First launch password change warning -->
+                {% if request.state.must_change_password and request.session.get('username') %}
+                <div class="password-warning-banner d-flex align-items-center justify-content-between">
+                    <div>
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        <strong>Security Alert:</strong> You are logged in with the default admin password. Please change it
+                        immediately in the Settings to secure the system.
+                    </div>
+                    <a href="#" data-bs-toggle="modal" data-bs-target="#changePasswordGlobalModal" class="btn btn-warning btn-sm fw-bold">Change Now</a>
+                </div>
+                {% endif %}
+
+                {% block content %}{% endblock %}
             </div>
-            <a href="/admin#change-password-section" class="btn btn-warning btn-sm fw-bold">Change Now</a>
         </div>
-        {% endif %}
-
-        {% block content %}{% endblock %}
     </div>
 
     <!-- Bootstrap JS (CDN) -->
@@ -187,6 +192,14 @@
                     } catch (e) {
                         console.error("Failed to save theme setting:", e);
                     }
+                });
+            }
+            
+            const menuToggle = document.getElementById('menu-toggle');
+            if (menuToggle) {
+                menuToggle.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    document.getElementById('wrapper').classList.toggle('toggled');
                 });
             }
         })();
